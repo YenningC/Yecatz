@@ -225,7 +225,8 @@ class FrozenApplicationTests(unittest.TestCase):
             environment = os.environ.copy()
             environment["QT_QPA_PLATFORM"] = "offscreen"
             environment["APPDATA"] = str(root / "appdata")
-            environment["YECATZ_FIXTURE_EXE"] = str(target / "Yecatz.exe")
+            # Get-Process returns the long path, while TEMP can contain RUNNER~1.
+            environment["YECATZ_FIXTURE_EXE"] = str((target / "Yecatz.exe").resolve())
             helper = subprocess.Popen(
                 [str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                  str(transaction / HELPER.name), "-Transaction", str(transaction)],
@@ -252,13 +253,24 @@ class FrozenApplicationTests(unittest.TestCase):
                     helper.terminate()
                     helper.wait(timeout=10)
                 # Only fixture executables at this exact temporary path may be stopped.
-                subprocess.run(
+                stopped = subprocess.run(
                     [str(POWERSHELL), "-NoProfile", "-NonInteractive", "-Command",
                      "Get-Process -Name Yecatz -ErrorAction SilentlyContinue | "
-                     "Where-Object { $_.Path -eq $env:YECATZ_FIXTURE_EXE } | Stop-Process -Force"],
-                    env=environment, capture_output=True, timeout=15,
+                     "Where-Object { $_.Path -eq $env:YECATZ_FIXTURE_EXE } | ForEach-Object { "
+                     "$fixture = $_; Stop-Process -InputObject $fixture -Force; "
+                     "if (-not $fixture.WaitForExit(10000)) { throw 'Fixture did not exit.' } }"],
+                    env=environment, capture_output=True, timeout=25,
                 )
-                time.sleep(0.5)
+                self.assertEqual(stopped.returncode, 0, repr(stopped.stdout + stopped.stderr))
+                # Windows can release mapped DLL/font handles shortly after process exit.
+                for attempt in range(80):
+                    try:
+                        shutil.rmtree(root)
+                        break
+                    except PermissionError:
+                        if attempt == 79:
+                            raise
+                        time.sleep(0.1)
 
 
 if __name__ == "__main__":

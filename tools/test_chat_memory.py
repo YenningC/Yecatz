@@ -82,10 +82,43 @@ HARNESS = r'''
         case "fresh":
             let loaded = ChatMemory.load(projectURL: legacy, supportURL: support)
             assert(loaded.text == ChatMemory.template && loaded.url == support)
-            assert(ChatMemory.read(at: support) == ChatMemory.template)
+            assert(!manager.fileExists(atPath: support.path))
+            assert(ChatMemory.recordUserMessage("我喜欢爵士", at: support) == "changed")
             let current = ChatMemory.snapshot(at: support)!
             assert(ChatMemory.save("正常自动更新", to: support, matching: current))
             assert(ChatMemory.read(at: support) == "正常自动更新")
+        case "facts":
+            let fixtures = URL(fileURLWithPath: CommandLine.arguments[3])
+            let cases = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures)) as! [[String: Any]]
+            for item in cases {
+                let message = item["message"] as! String
+                let expected = item["facts"] as! [String]
+                let document = ChatMemory.updatedDocument("", userMessage: message)
+                let actual = document.components(separatedBy: "\n").filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+                assert(actual == expected, "Fact mismatch: " + message)
+            }
+        case "managed":
+            let notes = "# 手写笔记\n\n别改这一段。  \n"
+            try Data(notes.utf8).write(to: support)
+            assert(ChatMemory.recordUserMessage("今天好累", at: support) == "unchanged")
+            assert(try Data(contentsOf: support) == Data(notes.utf8))
+            assert(ChatMemory.recordUserMessage("我喜欢爵士", at: support) == "changed")
+            assert(ChatMemory.snapshot(at: support)!.document.hasPrefix(notes))
+            let first = try Data(contentsOf: support)
+            assert(ChatMemory.recordUserMessage("我喜欢爵士。", at: support) == "unchanged")
+            assert(try Data(contentsOf: support) == first)
+            assert(ChatMemory.recordUserMessage("我不再喜欢爵士", at: support) == "changed")
+            assert(!ChatMemory.snapshot(at: support)!.document.contains("- 我喜欢爵士"))
+            assert(ChatMemory.recordUserMessage("我现在改成喜欢摇滚", at: support) == "changed")
+            assert(!ChatMemory.snapshot(at: support)!.document.contains("- 我不再喜欢爵士"))
+            assert(ChatMemory.recordUserMessage("以后叫我小叶", at: support) == "changed")
+            assert(ChatMemory.recordUserMessage("以后叫我Yecatz", at: support) == "changed")
+            assert(!ChatMemory.snapshot(at: support)!.document.contains("- 以后叫我小叶"))
+            assert(ChatMemory.recordUserMessage("忘记我现在改成喜欢摇滚", at: support) == "changed")
+            assert(!ChatMemory.snapshot(at: support)!.document.contains("摇滚"))
+            assert(ChatMemory.recordUserMessage("忘记关于我的记忆", at: support) == "changed")
+            assert(ChatMemory.snapshot(at: support)!.document.hasPrefix(notes))
+            assert(!ChatMemory.snapshot(at: support)!.document.contains("<!-- yecatz:facts -->"))
         default: fatalError("Unknown scenario")
         }
     }
@@ -113,7 +146,7 @@ class ChatMemoryTests(unittest.TestCase):
 
     def scenario(self, name):
         with tempfile.TemporaryDirectory(prefix="yecatz-memory-fixture-") as directory:
-            subprocess.run([str(self.executable), name, directory], check=True)
+            subprocess.run([str(self.executable), name, directory, str(Path(__file__).resolve().parent / "memory_fact_cases.json")], check=True)
 
     def test_utf16_decodes_and_keeps_encoding_on_update(self): self.scenario("utf16")
     def test_unknown_encoding_is_preserved_on_load_and_write(self): self.scenario("invalid")
@@ -122,6 +155,8 @@ class ChatMemoryTests(unittest.TestCase):
     def test_stable_memory_and_user_empty_file_win_over_legacy(self): self.scenario("preference")
     def test_stale_api_reply_cannot_overwrite_edit_delete_or_decode_failure(self): self.scenario("stale")
     def test_new_memory_can_be_created_and_normally_updated(self): self.scenario("fresh")
+    def test_shared_user_fact_cases(self): self.scenario("facts")
+    def test_managed_facts_corrections_deletions_and_handwritten_notes(self): self.scenario("managed")
 
 
 if __name__ == "__main__":

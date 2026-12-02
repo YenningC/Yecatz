@@ -1,7 +1,6 @@
 // Additive pixel accessories and sparse weather decoration for Yecatz.
 // Run from repository root. Existing character images are read, never rewritten.
 import AppKit
-import CoreText
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let output = root.appendingPathComponent("Assets/Weather", isDirectory: true)
@@ -283,12 +282,12 @@ try save(backgroundPreview,previews.appendingPathComponent("weather-backdrops.pn
 // One documentation image illustrates the actual season/weather/temperature
 // rules. Labels belong only to the preview, never to the desktop backdrop.
 let scenes = [
-    ("SPRING · 14°C", "sun", "leaf", "waistcoat", ""),
-    ("SUMMER · 28°C", "sun", "lemon", "", ""),
-    ("AUTUMN · 12°C", "cloud", "maple", "waistcoat", ""),
-    ("SNOW · 3°C", "snow", "frost", "", "scarf-charcoal"),
-    ("RAIN · 18°C", "rain", "drop", "", ""),
-    ("NIGHT · 20°C", "moon", "lemon", "", "")
+    ("SPRING 14C", "sun", "leaf", "waistcoat", ""),
+    ("SUMMER 28C", "sun", "lemon", "", ""),
+    ("AUTUMN 12C", "cloud", "maple", "waistcoat", ""),
+    ("SNOW 3C", "snow", "frost", "", "scarf-charcoal"),
+    ("RAIN 18C", "rain", "drop", "", ""),
+    ("NIGHT 20C", "moon", "lemon", "", "")
 ]
 let rulePreview = bitmap(660, 600)
 Canvas(image:rulePreview).rect("ede9e1",0,0,660,600)
@@ -304,22 +303,39 @@ for (i, scene) in scenes.enumerated() {
     }
     compose(rulePreview,try load("Assets/Weather/cat-pin-\(scene.2).png"),x:x+20,y:y+41,width:180,height:220)
 }
-var labelFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-let fontURL = root.appendingPathComponent("Assets/pixel-zh-hans.ttf")
-if let descriptors = CTFontManagerCreateFontDescriptorsFromURL(fontURL as CFURL) as? [CTFontDescriptor],
-   let descriptor = descriptors.first,
-   let name = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute) as? String {
-    CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil)
-    labelFont = NSFont(name:name,size:12) ?? labelFont
-}
-NSGraphicsContext.saveGraphicsState()
-NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep:rulePreview)
-NSGraphicsContext.current?.shouldAntialias = false
+let glyphs: [Character: [String]] = [
+    "A":["01110","10001","10001","11111","10001","10001","10001"],
+    "C":["01111","10000","10000","10000","10000","10000","01111"],
+    "E":["11111","10000","10000","11110","10000","10000","11111"],
+    "G":["01111","10000","10000","10111","10001","10001","01111"],
+    "H":["10001","10001","10001","11111","10001","10001","10001"],
+    "I":["11111","00100","00100","00100","00100","00100","11111"],
+    "M":["10001","11011","10101","10101","10001","10001","10001"],
+    "N":["10001","11001","11001","10101","10011","10011","10001"],
+    "O":["01110","10001","10001","10001","10001","10001","01110"],
+    "P":["11110","10001","10001","11110","10000","10000","10000"],
+    "R":["11110","10001","10001","11110","10100","10010","10001"],
+    "S":["01111","10000","10000","01110","00001","00001","11110"],
+    "T":["11111","00100","00100","00100","00100","00100","00100"],
+    "U":["10001","10001","10001","10001","10001","10001","01110"],
+    "W":["10001","10001","10001","10101","10101","11011","10001"],
+    "0":["01110","10001","10011","10101","11001","10001","01110"],
+    "1":["00100","01100","00100","00100","00100","00100","01110"],
+    "2":["01110","10001","00001","00010","00100","01000","11111"],
+    "3":["11110","00001","00001","01110","00001","00001","11110"],
+    "4":["00010","00110","01010","10010","11111","00010","00010"],
+    "8":["01110","10001","10001","01110","10001","10001","01110"]
+]
 for (i, scene) in scenes.enumerated() {
-    (scene.0 as NSString).draw(at:NSPoint(x:(i%3)*220+18,y:600-(i/3)*300-25),
-        withAttributes:[.font:labelFont,.foregroundColor:NSColor(srgbRed:0.34,green:0.31,blue:0.34,alpha:1)])
+    let x = (i % 3) * 220 + (220 - scene.0.count * 12) / 2
+    let y = (i / 3) * 300 + 12
+    for (index, symbol) in scene.0.enumerated() {
+        guard let rows = glyphs[symbol] else { continue }
+        for (row,line) in rows.enumerated() { for (column,bit) in line.enumerated() where bit == "1" {
+            Canvas(image:rulePreview).rect("655d65",x+index*12+column*2,y+row*2,2,2)
+        } }
+    }
 }
-NSGraphicsContext.restoreGraphicsState()
 let media = root.appendingPathComponent("docs/media",isDirectory:true)
 try FileManager.default.createDirectory(at:media,withIntermediateDirectories:true)
 try save(rulePreview,media.appendingPathComponent("weather-outfits.png"))

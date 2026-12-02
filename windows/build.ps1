@@ -66,6 +66,11 @@ with tempfile.TemporaryDirectory(prefix="yecatz-package-check-") as temporary:
     required = [resources / "persona.md", resources / "install-update.ps1", resources / "croc.exe",
                 resources / "Assets/cat.png", resources / "Assets/cat-blink.png",
                 resources / "Assets/cat-entry.png", resources / "Assets/pixel-zh-hans.ttf"]
+    required += [resources / "Assets/Weather" / ("backdrop-" + kind + ".png")
+                 for kind in ("sun", "moon", "cloud", "rain", "snow", "fog", "storm")]
+    required += [resources / "Assets/Weather" / (sprite + "-pin-" + kind + ".png")
+                 for sprite in ("cat", "cat-blink", "cat-entry")
+                 for kind in ("leaf", "lemon", "maple", "frost", "drop")]
     missing = [str(path.relative_to(app)) for path in required if not path.is_file() or not path.stat().st_size]
     if missing:
         raise SystemExit("Missing packaged resources: " + ", ".join(missing))

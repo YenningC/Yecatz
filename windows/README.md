@@ -12,10 +12,12 @@ Windows 版使用 Qt 实现透明桌宠，与 Mac 版共用角色图层和人设
 
 ## Windows 差异
 
-- 设置与衣橱保存在 `%APPDATA%\Yecatz`，API 密钥保存在系统凭据管理器；没有 Mac 版的长期记忆文件。
+- 设置与衣橱保存在 `%APPDATA%\Yecatz`，长期记忆在其中的 `memory.md`，API 密钥保存在系统凭据管理器。菜单「打开记忆文件…」可以查看或修改。
 - 阅读模式支持 UTF-8 文本类文件，暂不支持 PDF、Word 或图片。读取失败、未配置 API 或用户取消都不会执行回收站操作。
 - 普通模式拖入文件使用系统回收站，不永久删除。传输模式优先处理拖放，并暂停普通点击与回收站功能。
 - 更新使用 Windows 安装助手。准备失败不退出旧程序；新版启动失败会回滚。中断后可按提示运行 `Restore-Yecatz.cmd`。
+
+两端使用相同的记忆边界：只记录用户明确提供的稳定事实，忽略临时问题、文件内容和助手回复，保留旧手写笔记。「随天气搭配」默认开启，城市留空时通过 ipwho.is 估算城市并向 Open-Meteo 查询天气；可以手填城市或关闭，手动服饰优先。详细规则见 [项目说明](../README.md#随天气搭配)。
 
 ## 开发与构建
 
@@ -39,4 +41,4 @@ py -3.12 -m venv .venv-win
 
 ## 验证
 
-测试命令见 [测试文档](../docs/testing.md)，实机要求见 [Windows 验收清单](../Windows适配需求.md)。macOS 上运行的 Python 或 Qt 测试不能代替 Windows 的回收站、凭据、多屏 DPI、更新助手和打包程序验证。Mac ↔ Windows 互传及校园网络可达性也应分别记录结果。
+测试命令见 [测试文档](../docs/testing.md)，实机要求见 [Windows 验收清单](../docs/windows-compatibility.md)。macOS 上运行的 Python 或 Qt 测试不能代替 Windows 的回收站、凭据、多屏 DPI、更新助手和打包程序验证。Mac ↔ Windows 互传及校园网络可达性也应分别记录结果。

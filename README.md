@@ -16,8 +16,8 @@
 
 | 系统 | 安装包 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac，macOS 14+ | `Yecatz-macOS-arm64.zip` | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
-| 64 位 Windows | `Yecatz-Windows-x64.zip` | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
+| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.1_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
+| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.1_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
 
 macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口。Mac 应用目前未经过 Apple 公证；首次打开若被系统拦截，确认下载来源后，可到「系统设置 → 隐私与安全性」选择「仍要打开」。Intel Mac 只有在 Release 提供 `Yecatz-macOS-x64.zip` 时才有对应安装包。
 
@@ -48,6 +48,14 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 
 聊天里藏着一个不会出现在衣橱中的穿搭彩蛋，触发后保留，直到主动换装。Yecatz 的音乐兴趣仍然保留；当前版本不播放、控制或监听音乐。
 
+### 随天气搭配
+
+「衣橱 → 随天气搭配」默认开启。Yecatz 按所在城市的季节、温度、天气和昼夜，佩戴春叶、柠檬、枫叶、雪花或雨滴胸针，并在身旁留少量天气点缀。8°C 及以下搭配炭灰围巾，高于 8°C 且不超过 16°C 时搭配马甲；手动选择的服饰优先。
+
+<img src="docs/media/weather-outfits.png" alt="春季胸针与马甲、夏日柠檬、秋日枫叶、雪天围巾、雨滴与夜间背景" width="660">
+
+可以在「天气城市…」填写城市，也可关闭自动搭配。城市留空时会请求 ipwho.is，按公网 IP 估算城市，再把近似经纬度交给 Open-Meteo 查询天气。通常每天更新一次；断网时使用仍有效的缓存，最多保留 48 小时的天气效果，不会频繁弹窗或覆盖手动穿搭。
+
 ## 聊天、天气与阅读
 
 先在「聊天设置…」填写 OpenAI 兼容 API 地址、模型和密钥。默认配置是 OpenRouter 地址与 `openrouter/free`；需要自己的密钥，模型可用性、额度和价格以服务商为准。聊天是可选功能，不影响普通桌宠互动。
@@ -58,7 +66,9 @@ AI 会根据当前话题生成两个简短回复选项，也可以随时打字�
 
 **阅读文件：** 点击眼镜，再拖入一个文件。支持 UTF-8 文本、Markdown、CSV、JSON 等；macOS 另外支持可提取文字的 PDF。每个文件最多 5 MB，最多读取前 20,000 个字符；不支持扫描 PDF、图片或 Word。未配置 API、读取失败或取消时，都不会把文件转入回收站。再次点击眼镜退出阅读模式。
 
-[persona.md](persona.md) 定义的是 **Yecatz 自己**的性格和兴趣，通过提示词引导模型，没有训练或微调模型。聊天消息、人设、快捷回复上下文，以及主动交给它总结的文件文字会发送给所选 API。
+[persona.md](persona.md) 定义的是 **Yecatz 自己**的性格和兴趣，通过提示词引导模型，没有训练或微调模型。聊天消息、人设、已有记忆、快捷回复上下文，以及主动交给它总结的文件文字会发送给所选 API。
+
+两端都支持长期记忆，只从你明确说出的稳定事实中记录偏好、习惯、称呼或长期项目；临时问题、情绪、拖入的文件内容和 Yecatz 自己的回复不会变成事实。自动记录保存在独立区块，原有手写笔记保留；菜单可打开记忆文件查看或修改。说「忘记关于我的记忆」可清除自动记录，也可指定忘记某条偏好。
 
 ## 抱着纸箱传文件
 
@@ -79,7 +89,7 @@ AI 会根据当前话题生成两个简短回复选项，也可以随时打字�
 | 平台 | 用户数据 |
 | --- | --- |
 | macOS | 长期记忆在 `~/Library/Application Support/Yecatz/memory.md`，菜单可打开编辑；偏好保留在系统用户偏好中，密钥保存在钥匙串 |
-| Windows | 设置、衣橱在 `%APPDATA%\Yecatz`，密钥保存在系统凭据管理器；暂未实现 Mac 版长期记忆 |
+| Windows | 设置、衣橱在 `%APPDATA%\Yecatz`，长期记忆在其中的 `memory.md`；密钥保存在系统凭据管理器 |
 
 Mac 首次启动会迁移旧版放在应用旁的记忆，保留原文件，不覆盖已有记忆。更新前在用户数据目录的 `UpdateBackups` 备份数据，不将密钥导出到普通文件。Windows 只替换程序运行文件，保留程序目录旁的其他文件；更新意外中断时，可按提示运行 `Restore-Yecatz.cmd` 恢复。
 
@@ -89,7 +99,8 @@ Mac 首次启动会迁移旧版放在应用旁的记忆，保留原文件，不�
 
 - [开发、目录与构建](docs/development.md)：macOS / Windows 构建、资源、版本及发布约定。
 - [测试与验收](docs/testing.md)：可重复执行的测试，以及尚需实机验证的部分。
-- [Windows 适配与验收](Windows适配需求.md)：移植约束与 Windows 检查清单。
+- [Windows 适配与验收](docs/windows-compatibility.md)：移植约束与 Windows 检查清单。
+- [简明使用说明](docs/quick-start.zh.txt)：适合随安装包附带的纯文本说明。
 - [历史聊天 DLC](legacy/chat-dlc/README.md)：旧实验存档，不参与当前程序构建。
 
 本轮已在 macOS 验证构建、更新相关自动化和本机 croc 中继传输。Windows 实机、Mac ↔ Windows 实际双向传输、真实校园网络及真实 API 调用仍需要单独验收；自动化通过不等于这些场景已验证。

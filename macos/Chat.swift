@@ -201,6 +201,7 @@ enum ChatMemory {
 
     struct Snapshot {
         let text: String
+        let document: String
         let bytes: Data?
     }
 
@@ -208,7 +209,7 @@ enum ChatMemory {
     // is not. Keep that distinction for startup, migration and later API writes.
     static func snapshot(at url: URL) -> Snapshot? {
         guard FileManager.default.fileExists(atPath: url.path) else {
-            return Snapshot(text: "", bytes: nil)
+            return Snapshot(text: "", document: "", bytes: nil)
         }
         guard let data = try? Data(contentsOf: url) else { return nil }
         let text: String?
@@ -223,7 +224,7 @@ enum ChatMemory {
             text = String(data: body, encoding: .utf8)
         }
         guard let text else { return nil }
-        return Snapshot(text: text.trimmingCharacters(in: .whitespacesAndNewlines), bytes: data)
+        return Snapshot(text: text.trimmingCharacters(in: .whitespacesAndNewlines), document: text, bytes: data)
     }
 
     static func load(projectURL: URL? = nil, supportURL: URL? = nil) -> (text: String, url: URL) {
@@ -256,8 +257,7 @@ enum ChatMemory {
                 return loaded(manager.fileExists(atPath: support.path) ? support : project)
             }
         }
-        save(template, to: support)
-        return (template, support)
+        return (template, support) // No file is created until there is a fact or the user opens it.
     }
 
     static func read(at url: URL) -> String? {
@@ -292,6 +292,151 @@ enum ChatMemory {
             return false // Chat still works; preserve the previous file on failure.
         }
     }
+    private static let factsBegin = "<!-- yecatz:facts -->"
+    private static let factsEnd = "<!-- /yecatz:facts -->"
+    private static let sensitivePattern = "密码|密钥|验证码|身份证|护照|银行卡|信用卡|余额|存款|药|癌|失眠|男生|女生|同性|异性|跨性别|性癖|政治|党员|民主党|共和党|基督|佛教|伊斯兰|穆斯林|天主教|账号|账户|手机号|电话|邮箱|住址|地址|生日|病史|诊断|抑郁|焦虑|自杀|性取向|宗教|政党|收入|工资|债务|财务|用药|病情|password|secret|token|api.?key|medical|diagnos|religio|politic|sexual|salary|address|passport|credit.card|social.security|phone|birthday|gay|lesbian|bisexual|@|\\d{5,}"
+    private static let transientPattern = "今天|昨天|明天|今晚|刚刚|现在|此刻|最近|暂时|这次|本周|这周|这个月|可能|也许|假设|如果|例如|比如|他说|她说|据说|吗|是否|是不是|能不能|不要记|别记|today|yesterday|tomorrow|right now|maybe|for example|he said|she said|\\bif\\b"
+    private static let factPatterns: [(String, String)] = [
+        ("name", "^(?:以后)?(?:请)?叫我(.{1,24})$"),
+        ("preference", "^我(?:最|特别|一直|长期|很|更)?(?:不再喜欢|不喜欢|喜欢|偏爱|讨厌|爱听)(.{1,100})$"),
+        ("preference", "^我(?:现在)?(?:改成|改为)(?:更)?喜欢(.{1,100})$"),
+        ("habit", "^我(?:平时|习惯|通常|每天|每周|长期|一直)(.{1,100})$"),
+        ("project", "^我(?:在|正在)(?:开发|维护|研究|制作)(.{1,100})$"),
+        ("project", "^我的长期项目是(.{1,100})$"),
+        ("role", "^我是(学生|大学生|研究生|本科生|博士生|程序员|开发者|设计师|工程师|老师|教师|作家|音乐人|摄影师)$"),
+        ("preference", "^我的兴趣是(.{1,100})$"),
+        ("style", "^以后(?:回复|回答)(.{1,60})$"),
+        ("name", "^(?:please )?call me (.{1,24})$"),
+        ("preference", "^i (?:really |always |prefer to )?(?:like|love|prefer|dislike) (.{1,100})$"),
+        ("habit", "^i (?:usually|always) (.{1,100})$"),
+        ("project", "^i am (?:developing|maintaining|working on) (.{1,100})$"),
+    ]
+
+    private static func matches(_ text: String, _ pattern: String) -> Bool {
+        text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    private static func capture(_ text: String, _ pattern: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range])
+    }
+    private static func normalized(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
+            .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "。.!！"))
+    }
+    static func forgetTarget(_ message: String) -> String? {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "。.!！ "))
+        guard !matches(text, #"[。;；\n?？!！]"#) else { return nil }
+        if ["忘记我", "请忘记我", "把我的记忆删掉", "忘记所有关于我的记忆", "删除所有关于我的记忆", "忘掉我的记忆"].contains(text)
+            || matches(text, #"^(?:请)?(?:忘记|删除|清空)(?:关于我的|我的)?(?:全部|所有)?(?:长期|自动)?(?:记忆|个人信息)$"#) { return "" }
+        return capture(text, #"^(?:请)?(?:忘记|忘掉|删除记忆[：:]?)[：:]?\s*(.{2,120})$"#)?.trimmingCharacters(in: .whitespaces)
+    }
+    private static func fact(_ message: String) -> (kind: String, subject: String, text: String)? {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"^(?:请)?(?:记住|记一下)[：:]?\s*"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "。.!！ "))
+        let temporalCheck = text.replacingOccurrences(of: #"^我现在(?=(?:改成|改为)喜欢)"#, with: "我", options: .regularExpression)
+        guard !text.isEmpty, text.count <= 140, !matches(text, #"[?？\n\r`<>"“”]"#),
+              !matches(text, sensitivePattern), !matches(temporalCheck, transientPattern),
+              !matches(text, "帮我|请你|给我|帮忙|查一下|查天气|搜索|总结|help me|can you|could you") else { return nil }
+        for (kind, pattern) in factPatterns {
+            if let subject = capture(text, pattern) { return (kind, normalized(subject), text) }
+        }
+        return nil
+    }
+
+    private static func updatedClause(_ document: String, userMessage: String) -> String {
+        let target = forgetTarget(userMessage)
+        let candidate = target == nil ? fact(userMessage) : nil
+        guard target != nil || candidate != nil else { return document }
+        let start = document.range(of: factsBegin), end = document.range(of: factsEnd)
+        guard (start == nil) == (end == nil) else { return document }
+        if let start, let end {
+            guard start.lowerBound < end.lowerBound,
+                  document.components(separatedBy: factsBegin).count == 2,
+                  document.components(separatedBy: factsEnd).count == 2 else { return document }
+        }
+        var facts: [String] = []
+        if let start, let end {
+            facts = document[start.upperBound..<end.lowerBound].components(separatedBy: "\n")
+                .filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)).trimmingCharacters(in: .whitespaces) }
+        }
+        let previous = facts
+        if let target {
+            facts = target.isEmpty ? [] : facts.filter { !normalized($0).contains(normalized(target)) }
+        } else if let candidate {
+            guard !facts.contains(where: { normalized($0) == normalized(candidate.text) }) else { return document }
+            if matches(candidate.text, #"^我(?:现在)?(?:改成|改为)喜欢"#) {
+                let previousPreferences = facts.filter { fact($0)?.kind == "preference" }
+                if previousPreferences.count == 1 { facts.removeAll { $0 == previousPreferences[0] } }
+            }
+            facts.removeAll { value in
+                guard let old = fact(value), old.kind == candidate.kind else { return false }
+                return candidate.kind == "name" || (candidate.kind == "preference" && old.subject == candidate.subject)
+            }
+            facts.append(candidate.text)
+            facts = Array(facts.suffix(24))
+        }
+        guard facts != previous else { return document }
+        let block = facts.isEmpty ? "" : factsBegin + "\n## 已确认的长期事实\n" + facts.map { "- " + $0 + "\n" }.joined() + factsEnd
+        if let start, let end {
+            return String(document[..<start.lowerBound]) + block + String(document[end.upperBound...])
+        }
+        return document + (document.isEmpty || document.hasSuffix("\n\n") ? "" : "\n\n") + block + "\n"
+    }
+
+    static func updatedDocument(_ document: String, userMessage: String) -> String {
+        guard userMessage.count <= 3000,
+              !matches(userMessage, #"```|假设|如果|例如|比如|他说|她说|文件内容|网页内容|下面是|以下是|引用|不要记|别记|don't remember|do not remember|for example|\bif\b"#) else { return document }
+        var result = document
+        // Keep the delimiter so a declarative-looking question is never memorized.
+        let sentencePattern = #"([^。.!?！？\n;；]+)([。.!?！？\n;；]|$)"#
+        guard let sentences = try? NSRegularExpression(pattern: sentencePattern) else { return document }
+        let commaPattern = #"[，,]\s*(?=(?:我|请|帮我|麻烦|你|能不能|可以|顺便|不过|但是|但|以后|今天|明天|昨天|现在|最近|刚刚|这次|call me\b|i\b|please\b|help\b|can\b|but\b|today\b))"#
+        for sentence in sentences.matches(in: userMessage, range: NSRange(userMessage.startIndex..., in: userMessage)) {
+            guard let bodyRange = Range(sentence.range(at: 1), in: userMessage),
+                  let delimiterRange = Range(sentence.range(at: 2), in: userMessage) else { continue }
+            let delimiter = String(userMessage[delimiterRange])
+            if delimiter == "?" || delimiter == "？" { continue }
+            let body = String(userMessage[bodyRange])
+            let separated = body.replacingOccurrences(of: commaPattern, with: "\n", options: [.regularExpression, .caseInsensitive])
+            for piece in separated.components(separatedBy: "\n") {
+                let clause = piece.trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: #"^(?:不过|但是|其实|另外|而且|但)[，, ]*"#, with: "", options: .regularExpression)
+                if !clause.isEmpty { result = updatedClause(result, userMessage: clause) }
+            }
+        }
+        return result
+    }
+
+    static func promptContext(at url: URL) -> String {
+        guard let value = snapshot(at: url) else { return "" }
+        let document = value.document
+        if let start = document.range(of: factsBegin), let end = document.range(of: factsEnd),
+           start.lowerBound < end.lowerBound, document.components(separatedBy: factsBegin).count == 2,
+           document.components(separatedBy: factsEnd).count == 2 {
+            let lines = document[start.upperBound..<end.lowerBound].components(separatedBy: "\n").filter { $0.hasPrefix("- ") }
+            var selected: [String] = [], count = 0
+            for line in lines.reversed() {
+                guard count + line.count <= 2200 else { break }
+                selected.append(line); count += line.count + 1
+            }
+            let manual = String(document[..<start.lowerBound]) + String(document[end.upperBound...])
+            return String(("已确认的长期事实：\n" + selected.reversed().joined(separator: "\n")
+                           + "\n\n手写笔记：\n" + manual.trimmingCharacters(in: .whitespacesAndNewlines)).prefix(3000))
+        }
+        return String(value.text.prefix(3000))
+    }
+
+    static func recordUserMessage(_ message: String, at url: URL) -> String {
+        guard let previous = snapshot(at: url) else { return "unavailable" }
+        let updated = updatedDocument(previous.document, userMessage: message)
+        guard updated != previous.document else { return "unchanged" }
+        return save(updated, to: url, matching: previous) ? "changed" : "unavailable"
+    }
+
 }
 
 // MARK: - API client
@@ -875,7 +1020,6 @@ final class ChatController: ObservableObject {
     private var resignObserver: NSObjectProtocol?
     private var memory: String
     private var memoryURL: URL
-    private var memoryBusy = false
     private var awaitingWeatherCity: Bool?
     private let weather = WeatherService()
 
@@ -1207,6 +1351,16 @@ final class ChatController: ObservableObject {
         optionsPendingDisplay = false
         replyOptions = []
 
+        if ChatMemory.forgetTarget(text) != nil {
+            let result = ChatMemory.recordUserMessage(text, at: memoryURL)
+            memory = ChatMemory.read(at: memoryURL) ?? ChatMemory.template
+            context.removeAll()
+            let reply = result == "changed" ? "那部分自动记忆忘掉了。手写笔记保留。"
+                : (result == "unavailable" ? "记忆文件暂时无法读取或保存，原文件保留。" : "没有找到对应的自动记忆。手写笔记保留。")
+            beginLocalTask(userText: text) { reply }
+            return
+        }
+
         if FavoriteOutfitIntent.matches(text) {
             hideComposer()
             cancelResponse()
@@ -1281,6 +1435,7 @@ final class ChatController: ObservableObject {
         showBubble("…")
 
         let token = UUID()
+        let submittedUserText = text
         generation = token
         streamTask = Task { [weak self] in
             guard let self else { return }
@@ -1303,7 +1458,7 @@ final class ChatController: ObservableObject {
                     self.trimContext()
                     self.startTypingIfNeeded()
                     self.prepareReplyOptions(token: token)
-                    self.updateMemory(userText: self.context.last(where: { $0.role == "user" })?.content ?? "", assistantText: text)
+                    self.updateMemory(userText: submittedUserText)
                 }
             } catch is CancellationError {
                 // The next prompt or an explicit cancel already cleaned up.
@@ -1417,9 +1572,7 @@ final class ChatController: ObservableObject {
     }
 
     private func payloadMessages() -> [ChatAPI.Payload] {
-        if let latest = ChatMemory.read(at: memoryURL) {
-            memory = latest
-        }
+        memory = ChatMemory.promptContext(at: memoryURL)
         var system = persona
         system += "\n\n【当前版本能力，以此为准】音乐播放、暂停、切歌、音量控制、听歌检测和音乐律动功能已移除，不要声称正在播放、控制或监听音乐。你的音乐品味保留，仍可正常聊音乐和推荐歌曲。可用的本机指令包括报时、查天气、打开浏览器、访达或计算器；阅读模式只处理用户主动拖入的文件。旧人设或记忆中的功能描述如与此冲突，以此处为准。"
         if settings.endpoint?.host?.lowercased() == "openrouter.ai" {
@@ -1600,74 +1753,11 @@ final class ChatController: ObservableObject {
         panel.isMovableByWindowBackground = false
     }
 
-    private func updateMemory(userText: String, assistantText: String) {
-        guard !memoryBusy, !userText.isEmpty, !assistantText.isEmpty, let endpoint = settings.endpoint,
-              let snapshot = ChatMemory.snapshot(at: memoryURL) else { return }
-        memoryBusy = true
-        let current = snapshot.text.isEmpty ? ChatMemory.template : snapshot.text
-        let key = settings.apiKey
-        let model = settings.model
-        let memoryURL = self.memoryURL
-
-        Task { [weak self] in
-            defer { self?.memoryBusy = false }
-            do {
-                let prompt = """
-                你负责维护桌宠 Yecatz 的长期记忆文件 memory.md。根据现有记忆和最近一轮对话，输出更新后的完整 Markdown。
-                规则：
-                - 只记录对话中明确出现的信息，不要编造。
-                - 不要记录逐字聊天记录、问候和临时情绪；提炼稳定特点、偏好、重要经历、正在做的事。
-                - 保留【关于你】【我们之间】【Yecatz 自己的偏好】三节，可以增加简短条目。
-                - 关系进展写在【我们之间】。
-                - 新对话和旧记忆冲突时，以新对话为准。
-                - 当前能力：可以报时、查天气、打开常用应用，也可总结用户主动拖入的受支持文件；使用支持工具调用的 OpenRouter 模型时可以搜索和读取网页。不要声称能任意查看本地文件或执行其他操作。旧记忆中与当前能力冲突的说法要更新。
-                - 音乐播放、暂停、切歌、音量控制、听歌检测与音乐律动功能已经移除。仍可在聊天里讨论音乐与推荐歌曲，但不要声称已经播放或控制音乐。
-                - 不超过 800 字，只输出 Markdown，不要代码块。
-                """
-                let input = """
-                现有记忆：
-                \(current)
-
-                最近一轮：
-                用户：\(userText)
-                Yecatz：\(assistantText)
-                """
-                let text = try await ChatAPI.complete(
-                    endpoint: endpoint,
-                    key: key,
-                    model: model,
-                    messages: [
-                        ChatAPI.Payload(role: "system", content: prompt),
-                        ChatAPI.Payload(role: "user", content: input)
-                    ],
-                    maxTokens: 800
-                )
-                guard let self else { return }
-                let cleaned = ChatController.cleanMemory(text)
-                guard !cleaned.isEmpty else { return }
-                guard ChatMemory.save(cleaned, to: memoryURL, matching: snapshot) else { return }
-                self.memory = cleaned
-            } catch {
-                // Memory is best-effort; the previous file remains.
-            }
-        }
-    }
-
-    private static func cleanMemory(_ text: String) -> String {
-        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.hasPrefix("```") {
-            if let firstNewline = value.firstIndex(of: "\n") {
-                value = String(value[value.index(after: firstNewline)...])
-            }
-            if let fence = value.range(of: "```", options: .backwards) {
-                value = String(value[..<fence.lowerBound])
-            }
-        }
-        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !value.hasPrefix("#") {
-            value = "# Yecatz 的记忆\n\n" + value
-        }
-        return String(value.prefix(4000))
+    private func updateMemory(userText: String) {
+        // Only the user's own successful chat turn is eligible. Never summarize
+        // assistant replies, file contents or web/tool results into memory.
+        _ = ChatMemory.recordUserMessage(userText, at: memoryURL)
+        memory = ChatMemory.read(at: memoryURL) ?? ChatMemory.template
     }
 
     private static func loadPersona() -> String {

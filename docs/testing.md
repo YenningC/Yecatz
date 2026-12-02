@@ -10,9 +10,11 @@
 | 更新单元测试与临时应用测试 | 版本选择、分页、ZIP 校验、备份、替换和失败回滚逻辑 | 所有用户目录权限、真实系统中断 |
 | Qt 自动化 | 拖放事件、模式优先级、更新界面和多屏相关回归 | Windows 实际回收站、凭据与显示器体验 |
 | 本机独立 croc relay | 八位码、中文空格文件名、零字节文件、内容完整性及控制器生命周期 | Mac ↔ Windows 双机、校园网络或公共中继可达性 |
+| 天气规则与缓存测试 | 季节、南北半球、WMO 优先级、温度阈值、日夜及缓存失效逻辑 | 当前所在地的实际天气、IP 估算准确性 |
+| 记忆事实与文件测试 | 明确事实筛选、忘记、手写笔记保留、编码与并发编辑保护 | 对所有自然语言表达的完整理解 |
 | 真实 API 验收 | 当前服务商、模型和工具配置实际可用 | 未来额度、价格或服务可用性 |
 
-本轮已完成 macOS 构建和更新相关自动化，以及真实本机 croc 中继传输。Windows 实机、Mac ↔ Windows 实际双向传输、真实校园网络和真实 API 仍需单独验收。以每次实际输出及 Release 记录为准，不把跳过的用例写成通过。
+本轮已完成 macOS 构建和更新相关自动化，以及真实本机 croc 中继传输。还在同一 Mac 上使用真实 Swift 控制器与 Python/Qt 控制器双向互传，核对中文、空格文件名的二进制内容 SHA-256，进程出站限制在 localhost。该结果说明两种控制器可配合工作；Windows 实机、Mac ↔ Windows 实际双机传输、真实校园网络和真实 API 仍需单独验收。以每次实际输出及 Release 记录为准，不把跳过的用例写成通过。
 
 ## macOS 更新
 
@@ -42,7 +44,26 @@ Windows 安装助手与系统相关测试会在不支持的平台跳过。Qt 测
 .\.venv-win\Scripts\python.exe -m unittest discover -s windows -p "test_*.py" -v
 ```
 
-CI 中的 Windows 测试可以验证该运行器环境，仍需按 [Windows 验收清单](../Windows适配需求.md) 检查真实用户操作。
+CI 中的 Windows 测试可以验证该运行器环境，仍需按 [Windows 验收清单](windows-compatibility.md) 检查真实用户操作。
+
+## 天气与记忆
+
+天气测试使用固定时间和模拟响应，不要求联网，也不会请求真实定位服务：
+
+```bash
+xcrun swiftc -swift-version 5 macos/Weather.swift macos/DailyWeather.swift tools/test_daily_weather.swift -o /tmp/yecatz-weather-tests
+/tmp/yecatz-weather-tests
+python3 -m unittest discover -s windows -p 'test_weather_outfit.py' -v
+```
+
+记忆测试使用临时文件，不读取或更改实际用户记忆：
+
+```bash
+python3 -m unittest discover -s tools -p 'test_chat_memory.py' -v
+python3 -m unittest discover -s windows -p 'test_chat_memory.py' -v
+```
+
+应覆盖稳定陈述、临时问题与情绪、文件/助手回复排除、重复与忘记，以及原有手写笔记、UTF-8/UTF-16、未知编码和等待期间手动编辑的保护。测试通过情况以当前输出为准，不把尚未执行或被跳过的用例列为通过。
 
 ## 本机 croc 中继
 
@@ -75,7 +96,8 @@ Intel Mac 或自备组件请调整 `--croc` 路径。该测试涵盖实际送达
 - 检查每种互动的完整手部、停顿、恢复，以及服饰在正面、眨眼、侧身和纸箱状态的覆盖关系。
 - 分别验证普通回收、阅读、传输三种拖放模式，尤其是失败或取消后的行为。
 - 用测试 API 配置检查聊天、两个话题选项、自由输入、网页工具及错误提示。
+- 检查自动天气的城市、开关、手动优先、离线缓存；验证明确稳定事实会记住，临时问题和文件内容不会进入记忆，旧笔记不被重写。
 - 两台设备分别做同网与跨网双向传输，核对文件内容；再验证实际校园网络，记录失败时的网络条件。
 - 用测试版本验证更新保留数据、新版启动确认、旧程序清理、失败回滚及中断恢复。
 
-Windows 的详细逐项要求见 [Windows 适配与验收](../Windows适配需求.md)。
+Windows 的详细逐项要求见 [Windows 适配与验收](windows-compatibility.md)。

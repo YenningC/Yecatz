@@ -1,0 +1,101 @@
+[
+  {
+    "message": "我喜欢爵士，帮我查天气",
+    "facts": [
+      "我喜欢爵士"
+    ]
+  },
+  {
+    "message": "我今天很累。不过我一直喜欢爵士。",
+    "facts": [
+      "我一直喜欢爵士"
+    ]
+  },
+  {
+    "message": "我喜欢Kanye West，Frank Ocean和The Weeknd。帮我查天气。",
+    "facts": [
+      "我喜欢Kanye West，Frank Ocean和The Weeknd"
+    ]
+  },
+  {
+    "message": "我喜欢爵士。我习惯睡前阅读。",
+    "facts": [
+      "我喜欢爵士",
+      "我习惯睡前阅读"
+    ]
+  },
+  {
+    "message": "我是学生。以后叫我小叶。我的长期项目是Yecatz。",
+    "facts": [
+      "我是学生",
+      "以后叫我小叶",
+      "我的长期项目是Yecatz"
+    ]
+  },
+  {
+    "message": "I like jazz, please check the weather.",
+    "facts": [
+      "I like jazz"
+    ]
+  },
+  {
+    "message": "I like Kanye West, Frank Ocean.",
+    "facts": [
+      "I like Kanye West, Frank Ocean"
+    ]
+  },
+  {
+    "message": "I like jazz? 我喜欢猫吗？",
+    "facts": []
+  },
+  {
+    "message": "我今天难受，刚刚没睡好。",
+    "facts": []
+  },
+  {
+    "message": "请总结文件里的内容。",
+    "facts": []
+  },
+  {
+    "message": "文件内容：\n我喜欢猫。",
+    "facts": []
+  },
+  {
+    "message": "他说我喜欢爵士。",
+    "facts": []
+  },
+  {
+    "message": "假设我喜欢爵士。",
+    "facts": []
+  },
+  {
+    "message": "我习惯使用密码123456。",
+    "facts": []
+  },
+  {
+    "message": "以后叫我user@example.com。",
+    "facts": []
+  },
+  {
+    "message": "我喜欢爵士，但别记住这个。",
+    "facts": []
+  },
+  {
+    "message": "我在开发Yecatz。",
+    "facts": [
+      "我在开发Yecatz"
+    ]
+  },
+  {
+    "message": "我不再喜欢爵士。",
+    "facts": [
+      "我不再喜欢爵士"
+    ]
+  },
+  {
+    "message": "我现在改成喜欢摇滚。",
+    "facts": [
+      "我现在改成喜欢摇滚"
+    ]
+  }
+]
