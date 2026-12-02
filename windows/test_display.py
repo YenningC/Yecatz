@@ -29,18 +29,21 @@ class DisplayTests(unittest.TestCase):
 
     def setUp(self):
         with patch.object(yecatz, "ASSETS", self.assets), patch.object(yecatz, "load_settings", return_value={}), \
-                patch.object(yecatz.Pet, "check_update", lambda self, manual=False: None):
+                patch.object(yecatz.Pet, "check_update", lambda self, manual=False: None), \
+                patch.object(yecatz.Pet, "check_weather", lambda self, force=False: None):
             self.pet = yecatz.Pet()
         self.pet.anim.stop()
-        self.pet.hourly.stop()
         self.pet.entering = False
         self.pet.move(30, 30)
         self.app.processEvents()
         self.pet.display_refresh.stop()
+        self.pet.weather_timer.stop()
 
     def tearDown(self):
         self.pet.display_refresh.stop()
         self.pet.tray.hide()
+        self.pet.croc.shutdown()
+        self.pet.transfer.disconnect()
         self.pet.close()
         self.pet.deleteLater()
         self.app.processEvents()

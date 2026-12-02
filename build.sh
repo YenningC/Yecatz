@@ -47,7 +47,10 @@ compiler=(xcrun swiftc -swift-version 5 -sdk "$sdk" -module-cache-path "$scratch
 
 install_bundle() {
     local bundle="$1"
+    codesign --force --sign - "$scratch/$bundle/Contents/Resources/croc"
+    codesign --force --sign - "$scratch/$bundle/Contents/Resources/yecatz-update-swap"
     codesign --force --sign - "$scratch/$bundle"
+    codesign --verify --deep --strict "$scratch/$bundle"
     if [[ -e "$bundle" ]]; then
         mv "$bundle" "$scratch/previous.app"
     fi
@@ -61,7 +64,7 @@ install_bundle() {
 
 contents="$scratch/Yecatz.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
-cp Info.plist "$contents/Info.plist"
+cp macos/Info.plist "$contents/Info.plist"
 if [[ -n "$release_tag" ]]; then
     release_version="${release_tag%_M}"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $release_version" "$contents/Info.plist"
@@ -69,6 +72,11 @@ if [[ -n "$release_tag" ]]; then
 fi
 cp persona.md "$contents/Resources/persona.md"
 ditto Assets "$contents/Resources"
-"${compiler[@]}" main.swift Chat.swift Commands.swift Weather.swift Updates.swift Transfer.swift -o "$contents/MacOS/Yecatz"
+croc_arch="$(uname -m)"
+[[ "$croc_arch" != "x86_64" ]] || croc_arch=x64
+python3 tools/bundle_croc.py --platform macos --arch "$croc_arch" --output "$contents/Resources/croc" --download
+mkdir -p "$contents/Resources/ThirdParty/croc"
+ditto ThirdParty/croc "$contents/Resources/ThirdParty/croc"
+"${compiler[@]}" macos/*.swift -o "$contents/MacOS/Yecatz"
 "${compiler[@]}" tools/mac_update_swap.swift -o "$contents/Resources/yecatz-update-swap"
 install_bundle Yecatz.app

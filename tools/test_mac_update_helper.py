@@ -46,7 +46,7 @@ class MacUpdateHelperTests(unittest.TestCase):
         (self.replacement / "new.txt").write_text("new")
         self.staged_swap = self.stage / self.swap.name
         shutil.copy2(self.swap, self.staged_swap)
-        source = (ROOT / "Updates.swift").read_text(encoding="utf-8-sig")
+        source = (ROOT / "macos" / "Updates.swift").read_text(encoding="utf-8-sig")
         helper = re.search(r'private static let helper = #"""\n(.*?)\n    """#', source, re.S)
         self.assertIsNotNone(helper)
         script = textwrap.dedent(helper.group(1)) + "\n"

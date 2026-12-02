@@ -2,6 +2,8 @@
 import hashlib
 import io
 import json
+import os
+import urllib.error
 from pathlib import Path
 import stat
 import tempfile
@@ -75,6 +77,18 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(updates.check_update("1.0.0", get_json)["tag_name"], "2.0.0_W")
         self.assertEqual(len(calls), 2)
         self.assertIn("page=2", calls[1])
+
+    def test_no_compatible_asset_does_not_claim_current(self):
+        for data in ([], [release("2.0.0_M")], [release("2.0.0_W", assets=[])]):
+            with self.subTest(data=data), self.assertRaises(updates.NoCompatibleRelease):
+                updates.check_update("1.0.0", lambda *args, **kwargs: data)
+        self.assertIsNone(updates.check_update("2.0.0", lambda *args, **kwargs: [release("1.0.0_W")]))
+
+    def test_rate_limit_is_reported(self):
+        def get_json(*args, **kwargs):
+            raise urllib.error.HTTPError("https://api.github.com", 403, "Forbidden", {}, None)
+        with self.assertRaisesRegex(ValueError, "请求次数已达上限"):
+            updates.check_update("1.0.0", get_json)
 
     def test_invalid_api_response_and_installed_version_fail(self):
         with self.assertRaises(ValueError):
@@ -184,11 +198,60 @@ class DownloadTests(unittest.TestCase):
                         updates.download_package(asset, output)
                         self.assertEqual(output.read_bytes(), payload)
 
+    def test_asset_api_is_bound_to_repository_and_id(self):
+        good = {"id": 42, "url": "https://api.github.com/repos/YenningC/Yecatz/releases/assets/42"}
+        self.assertEqual(updates.asset_api_url(good), good["url"])
+        for bad in ({"id": 43}, {"id": True}, {"id": -1}, {"url": good["url"] + "?token=x"},
+                    {"url": good["url"].replace("Yecatz", "Other")},
+                    {"url": good["url"].replace("api.github.com", "evil.example")}):
+            self.assertIsNone(updates.asset_api_url(good | bad))
+
+    def test_api_route_prefers_binary_and_falls_back_without_losing_validation(self):
+        payload = b"valid binary package"
+        direct = "https://github.com/YenningC/Yecatz/releases/download/2.0.0_W/Yecatz-Windows-x64.zip"
+        api = "https://api.github.com/repos/YenningC/Yecatz/releases/assets/42"
+        asset = {"id": 42, "url": api, "browser_download_url": direct, "size": len(payload),
+                 "digest": "sha256:" + hashlib.sha256(payload).hexdigest()}
+        for scenario in ("success", "network", "json", "size", "digest", "unsafe"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                requests = []
+                def fetch(request, timeout):
+                    requests.append(request)
+                    is_api = request.full_url == api
+                    if is_api and scenario == "network":
+                        raise urllib.error.URLError("timed out")
+                    body = payload
+                    if is_api and scenario == "size": body += b"extra"
+                    if is_api and scenario == "digest": body = b"x" * len(payload)
+                    response = io.BytesIO(body)
+                    response.url = "https://release-assets.githubusercontent.com/package"
+                    response.headers = {"Content-Type": "application/octet-stream"}
+                    if is_api and scenario == "json":
+                        response.url = api
+                        response.headers = {"Content-Type": "application/json"}
+                    if is_api and scenario == "unsafe": response.url = "https://evil.example/package"
+                    return response
+                output = Path(directory) / "download.zip"
+                with patch.object(updates.urllib.request, "urlopen", side_effect=fetch):
+                    updates.download_package(asset, output)
+                self.assertEqual(output.read_bytes(), payload)
+                self.assertEqual(requests[0].full_url, api)
+                self.assertEqual(requests[0].get_header("Accept"), "application/octet-stream")
+                self.assertEqual(len(requests), 1 if scenario == "success" else 2)
+                if len(requests) == 2: self.assertEqual(requests[1].full_url, direct)
+
 
 class TransactionTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="yecatz-transaction-test-")
         self.root = Path(self.directory.name).resolve()
+        self.appdata = self.root / "appdata"
+        self.userdata = self.appdata / "Yecatz"
+        self.userdata.mkdir(parents=True)
+        (self.userdata / "memory.md").write_text("personal memory")
+        self.environment = patch.dict(os.environ, {"APPDATA": str(self.appdata)})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
         self.target = self.root / "Yecatz"
         self.target.mkdir()
         (self.target / "Yecatz.exe").write_bytes(b"MZold")
@@ -231,6 +294,10 @@ class TransactionTests(unittest.TestCase):
                 patch.object(updates, "launch_helper", side_effect=launch):
             updates.prepare_update({"asset": {}, "tag_name": "2.0.0_W"}, self.resource)
         incoming = self.transaction / "Yecatz"
+        backups = list((self.userdata / "UpdateBackups").iterdir())
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "memory.md").read_text(), "personal memory")
+        self.assertEqual((self.userdata / "memory.md").read_text(), "personal memory")
         self.assertEqual((self.target / "notes.txt").read_text(), "user notes")
         self.assertEqual((self.target / "user-files/example.txt").read_text(), "personal content")
         self.assertFalse((incoming / "notes.txt").exists())

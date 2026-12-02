@@ -31,11 +31,16 @@ if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+_W$') {
 }
 & $python -m pip install -r windows/requirements.txt pyinstaller==6.22.2 pillow==12.0.0
 if ($LASTEXITCODE -ne 0) { throw "安装构建依赖失败。" }
+$crocDirectory = Join-Path (Get-Location) "build/croc-bundle"
+New-Item -ItemType Directory -Path $crocDirectory -Force | Out-Null
+$crocBinary = Join-Path $crocDirectory "croc.exe"
+& $python tools/bundle_croc.py --platform windows --arch x64 --output $crocBinary --download
+if ($LASTEXITCODE -ne 0) { throw "打包跨网传输组件失败。" }
 $originalBuildPath = $env:PATH
 try {
     # Qt uses Windows ICU; unrelated PATH entries can contain incompatible ICU DLLs.
     $env:PATH = "$env:SystemRoot\System32;$originalBuildPath"
-    & $python -m PyInstaller --noconfirm --clean --windowed --name Yecatz --icon Assets/AppIcon.icns --add-data "Assets;Assets" --add-data "persona.md;." --add-data "windows/install-update.ps1;." windows/yecatz.py
+    & $python -m PyInstaller --noconfirm --clean --windowed --collect-data tzdata --name Yecatz --icon Assets/AppIcon.icns --add-data "Assets;Assets" --add-data "persona.md;." --add-data "windows/install-update.ps1;." --add-data "$crocBinary;." --add-data "ThirdParty/croc;ThirdParty/croc" windows/yecatz.py
 } finally {
     $env:PATH = $originalBuildPath
 }
@@ -44,4 +49,40 @@ $versionFile = Join-Path (Get-Location) "dist/Yecatz/update-version.json"
 $versionJson = @{ version = $Version } | ConvertTo-Json -Compress
 [System.IO.File]::WriteAllText($versionFile, $versionJson, [System.Text.UTF8Encoding]::new($false))
 Compress-Archive -Path dist/Yecatz -DestinationPath dist/Yecatz-Windows-x64.zip -Force
-Write-Host "已创建 dist/Yecatz-Windows-x64.zip ($Version)"
+# Use the same archive validation as the updater, so a published package can be installed.
+$validatePackage = @'
+import hashlib
+from pathlib import Path
+import sys
+import tempfile
+
+sys.path.insert(0, "windows")
+import updates
+
+archive = Path("dist/Yecatz-Windows-x64.zip")
+with tempfile.TemporaryDirectory(prefix="yecatz-package-check-") as temporary:
+    app = updates.extract_package(archive, Path(temporary), sys.argv[1])
+    resources = app / "_internal"
+    required = [resources / "persona.md", resources / "install-update.ps1", resources / "croc.exe",
+                resources / "Assets/cat.png", resources / "Assets/cat-blink.png",
+                resources / "Assets/cat-entry.png", resources / "Assets/pixel-zh-hans.ttf"]
+    missing = [str(path.relative_to(app)) for path in required if not path.is_file() or not path.stat().st_size]
+    if missing:
+        raise SystemExit("Missing packaged resources: " + ", ".join(missing))
+    if (resources / "croc.exe").read_bytes()[:2] != b"MZ":
+        raise SystemExit("The bundled croc executable is not a Windows program.")
+    for bundled, original in ((resources / "persona.md", Path("persona.md")),
+                              (resources / "install-update.ps1", Path("windows/install-update.ps1"))):
+        if bundled.read_bytes() != original.read_bytes():
+            raise SystemExit("Packaged resource differs from the source: " + str(original))
+    if not (resources / "ThirdParty/croc").is_dir():
+        raise SystemExit("The croc license directory is missing.")
+    if not (resources / "tzdata/zoneinfo/Asia/Shanghai").is_file():
+        raise SystemExit("The IANA time zone database is missing.")
+digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+archive.with_suffix(archive.suffix + ".sha256").write_text(digest + "  " + archive.name + "\n", encoding="ascii")
+print("Validated " + sys.argv[1] + " package; SHA-256: " + digest)
+'@
+$validatePackage | & $python - $Version
+if ($LASTEXITCODE -ne 0) { throw "Windows 发布包校验失败，请勿上传此包。" }
+Write-Host "已创建并校验 dist/Yecatz-Windows-x64.zip ($Version)"

@@ -1,7 +1,25 @@
-.venv-win/
+.DS_Store
+*.app/
+*.zip
+.yecatz-chat/
 __pycache__/
-*.pyc
-/build/
+*.safetensors
+*.gguf
+
+memory.md
+
+.venv-win/
+build/
+*.spec
+
+# Downloaded runtime components are bundled at build time.
+vendor/croc/
+
+# Local builds, runtime data, and generated previews
 /dist/
-/Yecatz.spec
-/Yecatz.app/
+/previews/
+/.Yecatz*.update-lockfile
+/.Yecatz-update-*/
+.env
+.env.*
+*.pyc

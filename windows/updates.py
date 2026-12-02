@@ -1,6 +1,7 @@
 """Platform-specific releases and staged updates for the Windows distribution."""
 from contextlib import contextmanager
 import hashlib
+import http.client
 import ctypes
 import json
 import os
@@ -12,12 +13,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 import zipfile
 
-VERSION = "0.1.2"
+VERSION = "1.0.1"
 REPOSITORY = "YenningC/Yecatz"
 ASSET_NAME = "Yecatz-Windows-x64.zip"
 MAX_ARCHIVE = 1024 * 1024 * 1024
@@ -87,18 +89,40 @@ def select_release(releases, current):
     return best
 
 
+class NoCompatibleRelease(ValueError):
+    pass
+
+
 def check_update(current, get_json):
     releases = []
     page = 1
     while True:
-        data = get_json(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100&page={page}",
-                        headers={"Accept": "application/vnd.github+json", "User-Agent": "Yecatz/" + current})
+        try:
+            data = get_json(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100&page={page}",
+                            headers={"Accept": "application/vnd.github+json", "User-Agent": "Yecatz/" + current})
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 429):
+                raise ValueError("GitHub 请求次数已达上限，请稍后重试。") from error
+            raise
         if not isinstance(data, list):
             raise ValueError("GitHub 返回了无效的版本列表。")
         releases.extend(data)
         if len(data) < 100:
-            return select_release(releases, current)
+            result = select_release(releases, current)
+            if result:
+                return result
+            stable = [item for item in releases if isinstance(item, dict)
+                      and not item.get("draft", True) and not item.get("prerelease", True)
+                      and version(item.get("tag_name"), True) is not None]
+            newest = max((version(item["tag_name"], True) for item in stable), default=None)
+            if newest is None:
+                raise NoCompatibleRelease("GitHub 尚无 Windows 稳定发布包。")
+            if newest > version(current):
+                raise NoCompatibleRelease("发现较新发布，但缺少可用的 Windows 安装包。")
+            return None
         page += 1
+        if page > 50:
+            raise ValueError("版本列表过长，请到 GitHub 查看发布页。")
 
 
 def extract_package(archive, destination, tag):
@@ -143,27 +167,63 @@ def extract_package(archive, destination, tag):
     return app
 
 
+def asset_api_url(asset):
+    identifier = asset.get("id")
+    url = asset.get("url")
+    if type(identifier) is not int or identifier <= 0 or not isinstance(url, str):
+        return None
+    parsed = urllib.parse.urlsplit(url)
+    expected = f"/repos/{REPOSITORY}/releases/assets/{identifier}"
+    if (parsed.scheme == "https" and parsed.netloc.lower() == "api.github.com"
+            and not parsed.query and not parsed.fragment and parsed.path.lower() == expected.lower()):
+        return url
+    return None
+
+
 def download_package(asset, destination):
     expected_size = asset.get("size")
     if type(expected_size) is not int or not 0 < expected_size <= MAX_ARCHIVE:
         raise ValueError("更新包大小无效。")
-    request = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "Yecatz-Updater"})
-    digest = hashlib.sha256()
-    count = 0
-    with urllib.request.urlopen(request, timeout=30) as response, destination.open("xb") as output:
-        if urllib.parse.urlsplit(response.url).scheme != "https":
-            raise ValueError("更新下载必须使用 HTTPS。")
-        while chunk := response.read(1024 * 1024):
-            count += len(chunk)
-            if count > expected_size:
-                raise ValueError("更新包大小与发布记录不一致。")
-            digest.update(chunk)
-            output.write(chunk)
-    if count != expected_size:
-        raise ValueError("更新包下载不完整。")
-    expected_digest = asset.get("digest")
-    if expected_digest and expected_digest != "sha256:" + digest.hexdigest():
-        raise ValueError("更新包 SHA-256 校验失败。")
+    api_url = asset_api_url(asset)
+    routes = ([api_url] if api_url else []) + [asset["browser_download_url"]]
+    last_error = None
+    for url in routes:
+        created = False
+        try:
+            headers = {"User-Agent": "Yecatz-Updater"}
+            if url == api_url:
+                headers["Accept"] = "application/octet-stream"
+            request = urllib.request.Request(url, headers=headers)
+            digest = hashlib.sha256()
+            count = 0
+            with urllib.request.urlopen(request, timeout=30) as response, destination.open("xb") as output:
+                created = True
+                resolved = urllib.parse.urlsplit(response.url)
+                content_type = getattr(response, "headers", {}).get("Content-Type", "").split(";", 1)[0].lower()
+                allowed = resolved.netloc.lower() in {
+                    "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+                # An API response is allowed only for this exact, verified asset URL;
+                # JSON metadata is not a binary download and falls back to the web URL.
+                api_binary = url == api_url and response.url == api_url and content_type == "application/octet-stream"
+                if resolved.scheme != "https" or not (allowed or api_binary) or content_type == "application/json":
+                    raise ValueError("更新下载必须来自 GitHub 的 HTTPS 发布地址。")
+                while chunk := response.read(1024 * 1024):
+                    count += len(chunk)
+                    if count > expected_size:
+                        raise ValueError("更新包大小与发布记录不一致。")
+                    digest.update(chunk)
+                    output.write(chunk)
+            if count != expected_size:
+                raise ValueError("更新包下载不完整。")
+            expected_digest = asset.get("digest")
+            if expected_digest and expected_digest.lower() != "sha256:" + digest.hexdigest():
+                raise ValueError("更新包 SHA-256 校验失败。")
+            return
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            if created:
+                destination.unlink(missing_ok=True)
+            last_error = error
+    raise last_error
 
 
 def transaction_path(target):
@@ -222,7 +282,7 @@ def transaction_lock(token):
 
 def clear_finished_transaction(transaction, target):
     """Reclaim abandoned staging or a completed transaction, keeping interrupted swaps."""
-    if transaction.is_symlink() or transaction.is_junction():
+    if transaction.is_symlink() or getattr(transaction, "is_junction", lambda: False)():
         return
     config_path = transaction / "config.json"
     try:
@@ -306,6 +366,28 @@ def protected_install_roots(target):
     return roots
 
 
+def backup_user_data(token):
+    """Data lives outside the runtime directory and survives replacement of the app.
+
+    Keep a private backup before applying an update; keyring credentials retain their
+    existing service name and are never exported. Personal files beside the exe are
+    also untouched by install-update.ps1, which only swaps three runtime entries.
+    """
+    base = Path(os.environ.get("APPDATA", Path.home())) / "Yecatz"
+    destination = base / "UpdateBackups" / token
+    destination.mkdir(parents=True, exist_ok=False, mode=0o700)
+    for item in base.iterdir():
+        if item.name in ("UpdateBackups", "Updates") or item.is_symlink():
+            continue
+        if getattr(item, "is_junction", lambda: False)():
+            continue
+        if item.is_dir():
+            shutil.copytree(item, destination / item.name, symlinks=True)
+        else:
+            shutil.copy2(item, destination / item.name)
+    return destination
+
+
 def prepare_update(release, resource_root):
     if not getattr(sys, "frozen", False):
         raise ValueError("源码运行时请使用 Git 更新；自动安装适用于打包后的 Yecatz.exe。")
@@ -339,9 +421,11 @@ def prepare_update(release, resource_root):
         archive = transaction / "package.zip"
         download_package(release["asset"], archive)
         extract_package(archive, transaction, release["tag_name"])
+        backup_user_data(config["token"])
         archive.unlink()
         shutil.copyfile(resource_root / "install-update.ps1", transaction / "install-update.ps1")
-        (transaction / RECOVERY_NAME).write_text(RECOVERY_SCRIPT, encoding="ascii", newline="\r\n")
+        with (transaction / RECOVERY_NAME).open("w", encoding="ascii", newline="\r\n") as recovery:
+            recovery.write(RECOVERY_SCRIPT)
         helper = launch_helper(transaction)
         config["helper_pid"] = helper.pid
         temporary_config = transaction / "config.tmp"
