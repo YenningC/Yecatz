@@ -31,6 +31,13 @@ if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+_W$') {
 }
 & $python -m pip install -r windows/requirements.txt pyinstaller==6.22.2 pillow==12.0.0
 if ($LASTEXITCODE -ne 0) { throw "安装构建依赖失败。" }
+$personaDirectory = Join-Path (Get-Location) "build/persona-bundle"
+New-Item -ItemType Directory -Path $personaDirectory -Force | Out-Null
+$personaFile = Join-Path $personaDirectory "persona.md"
+# Older Windows worktrees may still have CRLF even after .gitattributes is added.
+# Stage the canonical LF bytes without modifying the user's editable persona file.
+& $python -c "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(Path('persona.md').read_bytes().replace(b'\r\n', b'\n'))" $personaFile
+if ($LASTEXITCODE -ne 0) { throw "准备人设文件失败。" }
 $crocDirectory = Join-Path (Get-Location) "build/croc-bundle"
 New-Item -ItemType Directory -Path $crocDirectory -Force | Out-Null
 $crocBinary = Join-Path $crocDirectory "croc.exe"
@@ -40,7 +47,7 @@ $originalBuildPath = $env:PATH
 try {
     # Qt uses Windows ICU; unrelated PATH entries can contain incompatible ICU DLLs.
     $env:PATH = "$env:SystemRoot\System32;$originalBuildPath"
-    & $python -m PyInstaller --noconfirm --clean --windowed --collect-data tzdata --name Yecatz --icon Assets/AppIcon.icns --add-data "Assets;Assets" --add-data "persona.md;." --add-data "windows/install-update.ps1;." --add-data "$crocBinary;." --add-data "ThirdParty/croc;ThirdParty/croc" windows/yecatz.py
+    & $python -m PyInstaller --noconfirm --clean --windowed --collect-data tzdata --name Yecatz --icon Assets/AppIcon.icns --add-data "Assets;Assets" --add-data "$personaFile;." --add-data "windows/install-update.ps1;." --add-data "$crocBinary;." --add-data "ThirdParty/croc;ThirdParty/croc" windows/yecatz.py
 } finally {
     $env:PATH = $originalBuildPath
 }
@@ -52,7 +59,9 @@ Compress-Archive -Path dist/Yecatz -DestinationPath dist/Yecatz-Windows-x64.zip 
 # Use the same archive validation as the updater, so a published package can be installed.
 $validatePackage = @'
 import hashlib
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -78,8 +87,15 @@ with tempfile.TemporaryDirectory(prefix="yecatz-package-check-") as temporary:
         raise SystemExit("The bundled croc executable is not a Windows program.")
     for bundled, original in ((resources / "persona.md", Path("persona.md")),
                               (resources / "install-update.ps1", Path("windows/install-update.ps1"))):
-        if bundled.read_bytes() != original.read_bytes():
+        expected = original.read_bytes()
+        if original.name == "persona.md":
+            expected = expected.replace(b"\r\n", b"\n")
+        if bundled.read_bytes() != expected:
             raise SystemExit("Packaged resource differs from the source: " + str(original))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        committed_persona = subprocess.check_output(["git", "show", "HEAD:persona.md"])
+        if (resources / "persona.md").read_bytes() != committed_persona:
+            raise SystemExit("Packaged persona differs from the committed Git blob.")
     if not (resources / "ThirdParty/croc").is_dir():
         raise SystemExit("The croc license directory is missing.")
     if not (resources / "tzdata/zoneinfo/Asia/Shanghai").is_file():

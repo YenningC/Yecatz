@@ -9,7 +9,7 @@ on:
         type: string
   push:
     branches: [main, "release/**"]
-    paths: ["windows/**", "Assets/**", "persona.md", "persona.txt", "tools/bundle_croc.py", "ThirdParty/croc/**", ".github/workflows/windows.yml"]
+    paths: ["windows/**", "Assets/**", "persona.md", "persona.txt", "tools/bundle_croc.py", "ThirdParty/croc/**", ".gitattributes", ".github/workflows/windows.yml"]
 permissions:
   contents: read
 concurrency:
