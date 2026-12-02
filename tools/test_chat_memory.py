@@ -119,6 +119,10 @@ HARNESS = r'''
             assert(ChatMemory.recordUserMessage("忘记关于我的记忆", at: support) == "changed")
             assert(ChatMemory.snapshot(at: support)!.document.hasPrefix(notes))
             assert(!ChatMemory.snapshot(at: support)!.document.contains("<!-- yecatz:facts -->"))
+            try Data(String(repeating: "手写内容", count: 2000).utf8).write(to: support)
+            assert(ChatMemory.recordUserMessage("我喜欢爵士", at: support) == "changed")
+            let prompt = ChatMemory.promptContext(at: support)
+            assert(prompt.contains("我喜欢爵士") && prompt.count <= 3000)
         default: fatalError("Unknown scenario")
         }
     }
