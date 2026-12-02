@@ -305,6 +305,20 @@ enum MacUpdateInstaller {
         throw lastError
     }
 
+    static func validateReplacement(_ replacement: URL, tag: String, expectedIdentifier: String) throws -> String {
+        guard let bundle = Bundle(url: replacement), bundle.bundleIdentifier == expectedIdentifier,
+              bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == "Yecatz",
+              let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              ReleaseVersion(version) == ReleaseVersion.macTag(tag),
+              FileManager.default.isExecutableFile(atPath: replacement.appendingPathComponent("Contents/MacOS/Yecatz").path) else {
+            throw Failure(message: "更新包的应用标识或版本与发布标签不一致。")
+        }
+        _ = try run("/usr/bin/lipo", [replacement.appendingPathComponent("Contents/MacOS/Yecatz").path,
+                                      "-verify_arch", GitHubUpdateChecker.architecture])
+        _ = try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", replacement.path])
+        return version
+    }
+
     static func install(_ update: GitHubUpdateChecker.Update) async throws {
         let manager = FileManager.default
         let target = Bundle.main.bundleURL.standardizedFileURL
@@ -342,16 +356,8 @@ enum MacUpdateInstaller {
         try manager.createDirectory(at: unpacked, withIntermediateDirectories: false)
         _ = try run("/usr/bin/ditto", ["-x", "-k", archive.path, unpacked.path])
         let replacement = unpacked.appendingPathComponent("Yecatz.app", isDirectory: true)
-        guard let bundle = Bundle(url: replacement), bundle.bundleIdentifier == Bundle.main.bundleIdentifier,
-              bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == "Yecatz",
-              let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-              ReleaseVersion(version) == ReleaseVersion.macTag(update.release.tag_name),
-              manager.isExecutableFile(atPath: replacement.appendingPathComponent("Contents/MacOS/Yecatz").path) else {
-            throw Failure(message: "更新包的应用标识或版本与发布标签不一致。")
-        }
-        _ = try run("/usr/bin/lipo", ["-verify_arch", GitHubUpdateChecker.architecture,
-                                     replacement.appendingPathComponent("Contents/MacOS/Yecatz").path])
-        _ = try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", replacement.path])
+        guard let identifier = Bundle.main.bundleIdentifier else { throw Failure(message: "当前应用标识无效。") }
+        let version = try validateReplacement(replacement, tag: update.release.tag_name, expectedIdentifier: identifier)
         let token = UUID().uuidString
         try backupUserData(target: target, token: token)
         let transaction = Transaction(target: target.path, version: version, token: token)

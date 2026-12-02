@@ -101,3 +101,10 @@ Intel Mac 或自备组件请调整 `--croc` 路径。该测试涵盖实际送达
 - 用测试版本验证更新保留数据、新版启动确认、旧程序清理、失败回滚及中断恢复。
 
 Windows 的详细逐项要求见 [Windows 适配与验收](windows-compatibility.md)。
+
+验证解压后的 Mac 发行包时，可以直接运行应用更新器使用的 ZIP、架构、签名和版本检查。
+
+```bash
+xcrun swiftc macos/Updates.swift tools/verify_mac_release.swift -o /tmp/yecatz-verify-release
+/tmp/yecatz-verify-release dist/Yecatz-macOS-arm64.zip /path/to/extracted/Yecatz.app 1.0.1_M
+```
