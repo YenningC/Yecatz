@@ -27,6 +27,9 @@ import chat_memory
 VERSION = updates.installed_version()
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ASSETS = ROOT / "Assets"
+LOOKS = {look["id"]: look for look in json.loads((ASSETS / "Wardrobe" / "kanye-looks.json").read_text(encoding="utf-8"))}
+WARDROBE_DEFAULTS = {"suit": "original", "tie": "original", "coat": "auto", "neck": "auto",
+                     "mask": "none", "gloves": "none", "pocket": "none"}
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Yecatz"
 SETTINGS = DATA / "settings.json"
 MEMORY_FILE = DATA / "memory.md"
@@ -279,12 +282,21 @@ class Pet(QWidget):
         weather_toggle.toggled.connect(self.toggle_weather_outfit)
         self.add_action(wardrobe, "天气城市…", self.choose_weather_city)
         wardrobe.addSeparator()
+        self.wardrobe_checks = []
+        series_menu = wardrobe.addMenu("Kanye 系列")
+        series_group = QActionGroup(series_menu)
+        for value, label in [(None, "恢复日常穿搭")] + [(look["id"], look["label"]) for look in LOOKS.values()]:
+            action = series_menu.addAction(label)
+            action.setCheckable(True)
+            series_group.addAction(action)
+            action.triggered.connect(lambda checked=False, v=value: self.set_wardrobe("series", v))
+            self.wardrobe_checks.append(("series", value, action))
         for title, key, choices in (
             ("西装颜色", "suit", (("原色", "original"), ("深海蓝", "navy"), ("酒红", "wine"), ("墨绿", "green"))),
             ("领带颜色", "tie", (("原色", "original"), ("暗红", "red"), ("蓝色", "blue"), ("金色", "gold"))),
             ("颈部配饰", "neck", (("按天气", "auto"), ("不佩戴", "none"), ("酒红围巾", "scarf-wine"), ("奶油围巾", "scarf-cream"), ("黑色领结", "bow-black"), ("暗红领结", "bow-red"), ("炭灰围巾", "scarf-charcoal"), ("象牙白领结", "bow-ivory"))),
             ("口袋巾", "pocket", (("不佩戴", "none"), ("象牙白", "pocket-white"), ("暗红", "pocket-red"))),
-            ("礼服", "coat", (("按天气", "auto"), ("不佩戴", "none"), ("礼服", "formal"), ("燕尾服", "tails"), ("双排扣西装", "double-breasted"), ("马甲", "waistcoat"))),
+            ("上装", "coat", (("按天气", "auto"), ("不佩戴", "none"), ("礼服", "formal"), ("燕尾服", "tails"), ("双排扣西装", "double-breasted"), ("马甲", "waistcoat"), ("歌剧披风", "opera-cape"), ("白金仪仗礼服", "parade-jacket"), ("银翼赛车夹克", "silver-racer"), ("Tyler 红皮衣", "tyler-jacket"), ("Dropout 粉色 Polo", "dropout-polo"))),
             ("手套", "gloves", (("不佩戴", "none"), ("白色", "glove-white"), ("黑色", "glove-black"))),
             ("口罩", "mask", (("不佩戴", "none"), ("黑色", "walker"), ("镶钻全脸面罩", "jewel"))),
         ):
@@ -294,10 +306,11 @@ class Pet(QWidget):
             for label, value in choices:
                 action = submenu.addAction(label)
                 action.setCheckable(True)
-                default = "auto" if key in ("neck", "coat") else "none" if key in ("pocket", "gloves", "mask") else "original"
-                action.setChecked(self.settings.get("wardrobe_" + key, default) == value)
+                self.wardrobe_checks.append((key, value, action))
                 group.addAction(action)
                 action.triggered.connect(lambda checked=False, k=key, v=value: self.set_wardrobe(k, v))
+        self.sync_wardrobe_checks()
+        wardrobe.aboutToShow.connect(self.sync_wardrobe_checks)
         self.add_action(menu, "显示 Yecatz", self.show)
         self.add_action(menu, "隐藏 Yecatz", self.hide)
         self.add_action(menu, "检查更新…", lambda: self.thread(self.check_update, True))
@@ -361,22 +374,52 @@ class Pet(QWidget):
         action.triggered.connect(callback)
         menu.addAction(action)
 
+    @property
+    def series(self):
+        key = self.settings.get("wardrobe_series")
+        return LOOKS.get(key) if isinstance(key, str) else None
+
+    @property
+    def wearing_secret(self):
+        return bool(self.settings.get("secret_outfit") and self.series is None)
+
+    def sync_wardrobe_checks(self):
+        series = self.series
+        for key, value, action in getattr(self, "wardrobe_checks", ()):
+            if key == "series":
+                action.setChecked((series["id"] if series else None) == value)
+            else:
+                action.setChecked(not series and self.settings.get("wardrobe_" + key, WARDROBE_DEFAULTS[key]) == value)
+
     def refresh_wardrobe(self):
+        backpack = QPixmap()
+        entry_backpack = QPixmap()
+        self.inverted_dropout_pack = QPixmap()
+        if self.wardrobe_value("coat") == "dropout-polo":
+            backpack = QPixmap(str(ASSETS / "Wardrobe" / "cat-dropout-pack.png"))
+            entry_backpack = QPixmap(str(ASSETS / "Wardrobe" / "cat-entry-dropout-pack.png"))
+            self.inverted_dropout_pack = backpack.transformed(QTransform().scale(1, -1))
+
         def styled(name):
             image = QPixmap(str(ASSETS / (name + ".png")))
             painter = QPainter(image)
-            if self.settings.get("wardrobe_mask") == "jewel":
+            pack = entry_backpack if name == "cat-entry" else backpack
+            if not pack.isNull():
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOver)
+                painter.drawPixmap(QRectF(image.rect()), pack, QRectF(pack.rect()))
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+            if self.wardrobe_value("mask") == "jewel":
                 eraser = QPixmap(str(ASSETS / "Wardrobe" / f"{name}-clothes-jewel-erase.png"))
                 if not eraser.isNull():
                     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
                     painter.drawPixmap(0, 0, eraser)
                     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
             for part in ("suit", "tie"):
-                value = self.settings.get("wardrobe_" + part, "original")
+                value = self.wardrobe_value(part)
                 if value != "original":
                     painter.drawPixmap(0, 0, QPixmap(str(ASSETS / "Wardrobe" / f"{name}-{part}-{value}.png")))
             for part in ("coat", "neck", "pocket", "gloves", "mask"):
-                if part == "neck" and not self.settings.get("secret_outfit", False):
+                if part == "neck" and not self.series and not self.wearing_secret:
                     pin = getattr(self, "weather_style", {}).get("pin")
                     if pin and self.settings.get("weather_outfit_enabled", True):
                         painter.drawPixmap(0, 0, QPixmap(str(ASSETS / "Weather" / f"{name}-pin-{pin}.png")))
@@ -384,7 +427,7 @@ class Pet(QWidget):
                 if value != "none":
                     kind = "accessory" if part in ("neck", "pocket") else "clothes"
                     painter.drawPixmap(0, 0, QPixmap(str(ASSETS / "Wardrobe" / f"{name}-{kind}-{value}.png")))
-            if self.settings.get("secret_outfit", False):
+            if self.wearing_secret:
                 prefix = "entry-" if name == "cat-entry" else ""
                 for layer_name in ("headphones", "glasses", "gold-chain")[:self.secret_stage]:
                     layer = QPixmap(str(ASSETS / "Easter" / (prefix + layer_name + ".png")))
@@ -400,15 +443,61 @@ class Pet(QWidget):
         self.blink = styled("cat-blink")
         self.entry = styled("cat-entry")
         self.inverted_cat = self.cat.transformed(QTransform().scale(1, -1))
+        self.look_frames = self.build_look_frames()
+        self.sync_wardrobe_checks()
+        self.inverted_opera_drape = QPixmap()
+        if self.wardrobe_value("coat") == "opera-cape":
+            drape = QPixmap(str(ASSETS / "Wardrobe" / "cat-opera-drape.png"))
+            self.inverted_opera_drape = drape.transformed(QTransform().scale(1, -1))
+
+    def build_look_frames(self):
+        look = self.series
+        if not look:
+            return []
+        effects = [effect for effect in look["effects"] if effect != "eyes" or not self.reading_mode]
+        if not effects:
+            return []
+        # One active outfit, already composited at the desktop pixel size. The blink
+        # has separate base eyes but uses the same glasses and lights as the front.
+        bases = [frame.scaled(width, 220, Qt.AspectRatioMode.IgnoreAspectRatio,
+                              Qt.TransformationMode.FastTransformation)
+                 for frame, width in ((self.cat, 180), (self.blink, 180), (self.entry, 720))]
+        phases = []
+        for phase in range(look["frames"]):
+            frames = []
+            for sheet, base in zip(("cat", "cat-blink", "cat-entry"), bases):
+                prefix = "cat" if sheet == "cat-blink" else sheet
+                frame = QPixmap(base)
+                painter = QPainter(frame)
+                for effect in effects:
+                    name = f"{prefix}-{look['id']}-{effect}-{phase}.png"
+                    layer = QPixmap(str(ASSETS / "Wardrobe" / "Looks" / name))
+                    if not layer.isNull():
+                        painter.drawPixmap(frame.rect(), layer, layer.rect())
+                painter.end()
+                frames.append(frame)
+            phases.append((*frames, frames[0].transformed(QTransform().scale(1, -1))))
+        return phases
+
+    def current_look_frames(self):
+        if self.look_frames:
+            return self.look_frames[(self.tick // 4) % len(self.look_frames)]
+        return self.cat, self.blink, self.entry, self.inverted_cat
 
     def set_wardrobe(self, key, value):
-        if self.transfer_busy:
+        if self.transfer_busy or (key == "series" and value is not None and value not in LOOKS):
+            self.sync_wardrobe_checks()
             return
-        if value == "auto" and key in ("neck", "coat"):
+        self.settings.pop("wardrobe_series", None)
+        if key == "series":
+            if value is not None:
+                self.settings["wardrobe_series"] = value
+        elif value == "auto" and key in ("neck", "coat"):
             self.settings.pop("wardrobe_" + key, None)
         else:
             self.settings["wardrobe_" + key] = value
-        self.settings["secret_outfit"] = False
+        if key != "series":
+            self.settings["secret_outfit"] = False
         self.secret_start = None
         self.secret_stage = 3
         try:
@@ -419,10 +508,22 @@ class Pet(QWidget):
         self.update()
 
     def wardrobe_value(self, part):
+        series = self.series
+        if series:
+            identifier = series["id"]
+            if part == "coat":
+                return identifier
+            if part == "mask" and identifier == "ye-yeezus":
+                return "jewel"
+            if part == "gloves" and identifier == "ye-glow":
+                return "glove-black"
+            return "original" if part in ("suit", "tie") else "none"
         chosen = self.settings.get("wardrobe_" + part)
         if chosen is not None and chosen != "auto":
             return chosen
-        if self.settings.get("weather_outfit_enabled", True) and not self.settings.get("secret_outfit", False):
+        if part in ("suit", "tie"):
+            return "original"
+        if self.settings.get("weather_outfit_enabled", True) and not self.wearing_secret:
             return getattr(self, "weather_style", {}).get(part, "none")
         return "none"
 
@@ -519,12 +620,13 @@ class Pet(QWidget):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
         if not self.weather_background.isNull():
             painter.drawPixmap(0, 0, self.weather_background)
+        cat, blink, entry, _ = self.current_look_frames()
         if self.entering:
             frame = [0, 2, 1, 2][(self.entry_tick // 3) % 4] if self.entry_tick < 40 else (2 if self.entry_tick < 44 else 3)
-            width = self.entry.width() // 4
-            sprite = self.entry.copy(frame * width, 0, width, self.entry.height())
+            width = entry.width() // 4
+            sprite = entry.copy(frame * width, 0, width, entry.height())
         else:
-            sprite = self.blink if self.tick < self.blink_until and self.phase != "trash" else self.cat
+            sprite = blink if self.tick < self.blink_until and self.phase != "trash" else cat
         painter.save()
         breath = 0 if self.entering else 2 * math.sin(self.tick * 0.1)
         action_frame = (self.tick - self.action_start) // 2
@@ -551,7 +653,7 @@ class Pet(QWidget):
         else:
             self.action = None
             painter.drawPixmap(QRectF(20, 41 - breath, 180, 220 + breath), sprite, QRectF(sprite.rect()))
-        if self.settings.get('wardrobe_mask') == 'jewel':
+        if self.wardrobe_value('mask') == 'jewel':
             # Twelve light phases, each held for 200 ms (2.4 seconds per cycle).
             sparkle_frame = (self.tick // 4) % 12
             if self.entering and not self.transfer_busy and self.phase != 'trash':
@@ -709,6 +811,10 @@ class Pet(QWidget):
             else:
                 right = (-150 if self.action == "coffee" else -100) * amount
         sleeve_color = {"navy": "#344566", "wine": "#542f3c", "green": "#33483f"}.get(self.settings.get("wardrobe_suit"), "#343138")
+        sleeve_color = {"parade-jacket": "#dfd3b9", "silver-racer": "#aebbc8", "tyler-jacket": "#943633", "dropout-polo": "#e990a5"}.get(self.wardrobe_value("coat"), sleeve_color)
+        series = self.series
+        if series:
+            sleeve_color = "#" + series["fabric"]
         body = QPainterPath()
         body.addRect(QRectF(20, 4, 180, 220))
         sleeve = [(52, 44), (80, 44), (80, 63), (82, 79), (85, 94), (88, 109), (52, 109)]
@@ -732,11 +838,15 @@ class Pet(QWidget):
             # Restore the jacket previously hidden by the resting arm.
             painter.save()
             painter.setClipPath(cut)
+            if not self.inverted_dropout_pack.isNull():
+                painter.drawPixmap(QRectF(20, 4, 180, 220), self.inverted_dropout_pack, QRectF(self.inverted_dropout_pack.rect()))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#131018"))
             painter.drawPath(polygon([px(point) for point in jacket_edge]))
             painter.setBrush(QColor(sleeve_color))
             painter.drawPath(polygon([px((x + 2, y + 2)) for x, y in jacket_edge]))
+            if mirror and not self.inverted_opera_drape.isNull():
+                painter.drawPixmap(QRectF(20, 4, 180, 220), self.inverted_opera_drape, QRectF(self.inverted_opera_drape.rect()))
             painter.restore()
             bend = -angle if mirror else angle
             shoulder = (83.0, 103.0)
@@ -746,7 +856,8 @@ class Pet(QWidget):
             arms.append((mirror, bend, direction, px(shoulder), px(elbow), px(wrist), px(advance(wrist, 6, direction))))
         painter.save()
         painter.setClipPath(body)
-        painter.drawPixmap(QRectF(20, 4, 180, 220), self.inverted_cat, QRectF(self.inverted_cat.rect()))
+        flipped = self.current_look_frames()[3]
+        painter.drawPixmap(QRectF(20, 4, 180, 220), flipped, QRectF(flipped.rect()))
         painter.restore()
         if self.action == "box":
             painter.setPen(Qt.PenStyle.NoPen)
@@ -803,11 +914,17 @@ class Pet(QWidget):
             painter.rotate(direction - (9 if opened else 0))
             rows = (["...######...", "...#oooo#...", "..##oooo##..", ".#oooooooo#.", "#ooospsoooo#", "#oospppsooo#", "#oosooooos##", ".#ooosooos#.", ".#o#o#o#o#..", "..#.#.#.#..."] if opened else
                     ["..########..", "..#oooooo#..", ".#ooooooo#..", ".#ooooooo##.", "#oooosoooo#.", "#ooosooosoo#", "#ooosooosoo#", ".#ooosooo##.", "..########.."])
-            glove = self.settings.get("wardrobe_gloves", "none")
+            glove = self.wardrobe_value("gloves")
             colors = {"#": "#331f14", "o": "#d48c4f", "s": "#a86338", "p": "#ed997a"}
             if glove != "none":
                 colors = dict(zip(("#", "o", "s", "p"), ("#212121", "#dedede", "#adadad", "#f5f5f5") if glove == "glove-white" else ("#212121", "#3d3d3d", "#292929", "#575757")))
             self.draw_pixels(painter, rows, -8.1, -len(rows) * 1.35 + 1, 1.35, colors)
+            if series and series["id"] == "ye-glow":
+                lamp = (0, 1, 2, 1)[(self.tick // 4) % 4]
+                for i in range(3):
+                    painter.fillRect(QRectF(-4+i*3, -7, 2, 3), QColor("#ff3850" if i == lamp else "#953547"))
+                    if i == lamp:
+                        painter.fillRect(QRectF(-4+i*3, -6, 2, 1), QColor("#ffe4cf"))
             if claws > 0:
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor("#ffebbf"))
@@ -815,7 +932,7 @@ class Pet(QWidget):
                 for offset in (-4, 0, 4):
                     painter.drawPath(polygon([(offset - 1, -10), (offset + 2, -10), (offset + 1, -10 - 8 * claws)]))
             painter.restore()
-        if self.action == "trash" and not self.settings.get("secret_outfit", False):
+        if self.action == "trash" and not self.wearing_secret:
             on = smooth(elapsed, 0, 0.35) * (1 - smooth(elapsed, 2.9, 3.3))
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
@@ -1104,6 +1221,7 @@ class Pet(QWidget):
             return
         if is_favorite_outfit(text):
             self.awaiting_city = False
+            self.settings.pop("wardrobe_series", None)
             self.settings["secret_outfit"] = True
             self.secret_start = self.tick
             self.secret_stage = 0

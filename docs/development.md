@@ -1,6 +1,6 @@
 # 开发与构建
 
-用户操作见 [README](../README.md)，验证命令见 [测试文档](testing.md)。以下命令从仓库根目录执行，版本示例统一使用 **1.0.1**。
+用户操作见 [README](../README.md)，验证命令见 [测试文档](testing.md)。以下命令从仓库根目录执行，版本示例统一使用 **1.0.2**。
 
 ## 目录
 
@@ -19,6 +19,13 @@
 
 `Assets/` 是构建所需的共享资源，源码构建必须保留完整目录。应用程序、ZIP、虚拟环境、下载的 croc 缓存、模型权重和个人记忆不应加入源码提交。正式包使用根目录 `persona.md`，不使用 legacy 目录中的旧设定。
 
+系列衣装共用 `Assets/Wardrobe/kanye-looks.json` 和透明图层。正面、眨眼、四格入场分别绘制衣身，小尺寸灯光帧在 `Assets/Wardrobe/Looks/`。需要修改像素衣装时，在 macOS 上从仓库根目录运行以下命令重新生成素材。
+
+```sh
+xcrun swiftc -O -parse-as-library macos/KanyeLook.swift tools/generate_tailoring.swift tools/looks_*.swift -o /tmp/yecatz-tailoring
+/tmp/yecatz-tailoring
+```
+
 天气配饰在 `Assets/Weather/`，由 `tools/generate_weather.swift` 生成独立透明层，不修改原猫图。三个原始状态分别有五枚胸针，入场图包含完整四格；七种天气背景为透明 220×265 画布，中央和按钮区域留空。
 
 自动天气使用当地季节、温度和 WMO 天气码；雨雪优先，晴天按日出日落切换日夜。没有手填城市时请求 ipwho.is 获取近似位置，再把经纬度交给 Open-Meteo。默认开启、可关闭，手动衣橱选择优先；天气缓存有期限，网络失败限频重试。
@@ -30,7 +37,7 @@
 需要 macOS 14+、Xcode 或 Command Line Tools、Python 3。构建使用本机 CPU 架构，不进行跨架构编译：
 
 ```bash
-./build.sh 1.0.1_M
+./build.sh 1.0.2_M
 open Yecatz.app
 ```
 
@@ -52,7 +59,7 @@ Intel Mac 需要在相应架构环境构建，并使用 `Yecatz-macOS-x64.zip`�
 需要 64 位 Windows、Python 3.12；用 PowerShell 执行：
 
 ```powershell
-.\windows\build.ps1 -Version 1.0.1_W
+.\windows\build.ps1 -Version 1.0.2_W
 ```
 
 脚本创建 `.venv-win`，安装固定构建依赖，准备 croc，使用 PyInstaller 生成完整运行目录，再输出：
@@ -82,10 +89,10 @@ Windows 对应 `--platform windows --arch x64` 和 `croc.exe`。构建也可通�
 
 ## 版本与发布约定
 
-| 平台 | 1.0.1 标签 | 资源名 |
+| 平台 | 1.0.2 标签 | 资源名 |
 | --- | --- | --- |
-| macOS | `1.0.1_M` | `Yecatz-macOS-arm64.zip`；如提供 Intel 版则为 `Yecatz-macOS-x64.zip` |
-| Windows | `1.0.1_W` | `Yecatz-Windows-x64.zip` |
+| macOS | `1.0.2_M` | `Yecatz-macOS-arm64.zip`；如提供 Intel 版则为 `Yecatz-macOS-x64.zip` |
+| Windows | `1.0.2_W` | `Yecatz-Windows-x64.zip` |
 
 构建参数、程序内版本和 Release 标签必须一致。Mac 参数写入应用的版本字段，Windows 参数写入 `update-version.json`。更新器仅处理包含适用安装包的正式 Release，忽略草稿、预发布和其他平台标签。
 

@@ -3,9 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Windows release tag (for example 1.0.1_W)"
-        required: true
-        default: "1.0.1_W"
+        description: "Optional Windows tag override (for example 1.0.2_W)"
+        required: false
         type: string
   push:
     branches: [main, "release/**"]
@@ -40,7 +39,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Could not read the Windows source version." }
           }
           if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+_W$') {
-            throw "Version must use the 1.0.1_W format."
+            throw "Version must use the X.Y.Z_W format."
           }
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Install native test dependencies

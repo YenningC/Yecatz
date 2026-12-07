@@ -8,7 +8,7 @@
 
 [下载程序](https://github.com/YenningC/Yecatz/releases) · [Windows 说明](windows/README.md) · [从源码构建](docs/development.md) · [测试与验收](docs/testing.md)
 
-本文对应 **1.0.1**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
+本文对应 **1.0.2**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
 
 ## 下载与启动
 
@@ -16,8 +16,8 @@
 
 | 系统 | 安装包 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.1_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
-| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.1_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
+| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.2_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
+| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.2_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
 
 macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口。Mac 应用目前未经过 Apple 公证；首次打开若被系统拦截，确认下载来源后，可到「系统设置 → 隐私与安全性」选择「仍要打开」。Intel Mac 只有在 Release 提供 `Yecatz-macOS-x64.zip` 时才有对应安装包。
 
@@ -42,11 +42,36 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 
 ## 衣橱
 
+「衣橱 → 上装」可以单独选择外套。Dropout 粉色 Polo 搭焦糖色双肩包，灵感来自 Kanye West 早期的学院造型。Tyler 红皮衣以《搏击俱乐部》为灵感，宽翻领下露出复古花衬衫。歌剧披风在侧身走动时扬起酒红色内衬，白金仪仗礼服用三道金绳装饰前襟，银翼赛车夹克则在钴蓝拼接上压了一条银色反光边。
+
+<img src="docs/media/statement-coats.png" alt="Yecatz 穿着 Dropout 粉色 Polo、Tyler 红皮衣、歌剧披风、白金仪仗礼服和银翼赛车夹克" width="720">
+
 西装和领带支持换色。服饰包括礼服、燕尾服、双排扣西装、马甲，以及围巾、领结、口袋巾、手套、口罩和镶钻面罩。颈饰一次佩戴一种，领结遮住原领带；镶钻面罩沿原本头部轮廓覆盖，并带有闪光。
 
 <img src="docs/media/tailoring-collection.png" alt="双排扣西装、马甲、炭灰围巾和象牙白领结" width="660">
 
 聊天里藏着一个不会出现在衣橱中的穿搭彩蛋，触发后保留，直到主动换装。Yecatz 的音乐兴趣仍然保留；当前版本不播放、控制或监听音乐。
+
+### Kanye 系列
+
+打开「衣橱 → Kanye 系列」，点选名称即可换上整套。选「恢复日常穿搭」会穿回原先搭好的衣服。直接更换一件日常单品也会退出系列。重启后会记住当前选择。
+
+<img src="docs/media/kanye-collection.png" alt="Yecatz 的十二套 Kanye 穿搭，从 College Dropout 粉色 Polo 到 Donda 红羽绒与橙靴" width="760">
+
+| 造型 | 穿在 Yecatz 身上的细节 |
+| --- | --- |
+| College Dropout | 粉色 Polo 配焦糖色双肩包，转身时能看到包身 |
+| Stronger | 米白夹克和白色百叶窗眼镜，镜片横条之间能看到猫眼 |
+| Glow in the Dark | 黑色舞台夹克，镜片上扫过一线红光，两只手套随之亮起 |
+| 808s | 灰格纹西装，胸前的红色碎心一明一暗 |
+| Pastelle | 蓝红拼色棒球夹克，配浅色鞋 |
+| Runaway | 红色西装、西裤和鞋，领口叠一抹金色 |
+| Coachella | 奶油色印花衬衫配浅蓝牛仔裤 |
+| Watch the Throne | 深色上衣叠穿黑色皮褶裙 |
+| Yeezus | 深色长外套配全头镶钻面罩 |
+| Pablo | 酒红色宽上衣，胸前印着两行巡演字样 |
+| Met Gala | 水晶丹宁夹克配破洞牛仔裤，肩胸处的水晶轮流闪光 |
+| Donda | 红色短羽绒、暗红长裤和亮橙色靴子 |
 
 ### 随天气搭配
 

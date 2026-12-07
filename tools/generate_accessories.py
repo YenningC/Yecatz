@@ -4,7 +4,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPolygon
 
 root = Path(__file__).resolve().parent.parent
-variants = ('scarf-wine', 'scarf-cream', 'bow-black', 'bow-red', 'pocket-white', 'pocket-red')
+variants = ('bow-black', 'bow-red', 'pocket-white', 'pocket-red')
 
 
 def paint(p, kind, cx, pocket_x, y):
@@ -15,20 +15,7 @@ def paint(p, kind, cx, pocket_x, y):
         p.setBrush(QColor(color))
         p.drawPolygon(QPolygon([QPoint(x, yy) for x, yy in points]))
     ink = '#181419'
-    if kind.startswith('scarf-'):
-        base, light, shadow = (('#793641', '#a9565b', '#50272e') if kind.endswith('wine')
-                               else ('#d3b58c', '#e7d4b0', '#a98662'))
-        # Short pixel scarf wraps around the collar, leaving the face untouched.
-        rect(ink, cx-25, y, 50, 9)
-        rect(base, cx-23, y+2, 46, 5)
-        rect(light, cx-21, y+2, 32, 2)
-        rect(ink, cx+10, y+6, 11, 22)
-        rect(base, cx+12, y+8, 7, 17)
-        rect(shadow, cx+12, y+22, 7, 3)
-        rect(light, cx+13, y+9, 2, 11)
-        rect(ink, cx+11, y+27, 2, 2)
-        rect(ink, cx+16, y+27, 2, 2)
-    elif kind.startswith('bow-'):
+    if kind.startswith('bow-'):
         # Replace the long tie with a narrow white shirt and place the bow on top.
         poly(ink, [(cx-7,y+1),(cx+7,y+1),(cx+7,y+26),(cx,y+38),(cx-7,y+26)])
         poly('#f5e9e5', [(cx-5,y+3),(cx+5,y+3),(cx+5,y+24),(cx,y+32),(cx-5,y+24)])
@@ -56,8 +43,6 @@ for sprite in ('cat', 'cat-blink', 'cat-entry'):
                 painter.save(); painter.translate(index * 180, 0)
                 # The side and front walk frames have their own smaller silhouettes.
                 center = 74 if index < 3 else 80
-                if variant.startswith('scarf-'):
-                    painter.translate(center, 0); painter.scale(0.72, 1); painter.translate(-center, 0)
                 paint(painter, variant, center, 87 if index < 3 else 94,
                       115 if not variant.startswith('pocket-') else 151)
                 painter.restore()

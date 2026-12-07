@@ -19,7 +19,7 @@ import urllib.request
 import uuid
 import zipfile
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 REPOSITORY = "YenningC/Yecatz"
 ASSET_NAME = "Yecatz-Windows-x64.zip"
 MAX_ARCHIVE = 1024 * 1024 * 1024

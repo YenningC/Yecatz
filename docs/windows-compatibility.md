@@ -1,6 +1,6 @@
 # Yecatz Windows 适配与验收
 
-本文件记录 1.0.1 的移植约束和 Windows 实机验收事项。安装与构建见 [Windows 说明](../windows/README.md)，通用测试命令见 [测试文档](testing.md)。
+本文件记录 1.0.2 的移植约束和 Windows 实机验收事项。安装与构建见 [Windows 说明](../windows/README.md)，通用测试命令见 [测试文档](testing.md)。
 
 ## 必须保持的行为
 
@@ -30,7 +30,7 @@
 - `windows/transfer.py` 保留旧同网直连：八位数字码、五分钟有效、一次连接失效，生成方确认连接；单文件最大 1 GiB。两种模式不能同时启用。
 - 更新只选适用的正式 Windows Release，使用数字版本比较和发布分页；限流、网络失败或缺包不能显示「已是最新版」。
 - 先验证与备份，再退出旧程序。新版启动确认成功后清理旧运行文件，失败回滚；保留用户设置、凭据及程序旁的个人文件。源码模式不替换源码目录。
-- 版本由构建写入 `update-version.json`，1.0.1 使用 `1.0.1_W` 标签，包名为 `Yecatz-Windows-x64.zip`。部分旧包需要先手动更新一次，见主 README。
+- 版本由构建写入 `update-version.json`，1.0.2 使用 `1.0.2_W` 标签，包名为 `Yecatz-Windows-x64.zip`。部分旧包需要先手动更新一次，见主 README。
 
 ## Windows 实机验收清单
 

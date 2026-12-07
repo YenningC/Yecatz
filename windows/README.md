@@ -1,6 +1,6 @@
 # Yecatz for Windows
 
-Windows 版使用 Qt 实现透明桌宠，与 Mac 版共用角色图层和人设。本文对应 **1.0.1**。
+Windows 版使用 Qt 实现透明桌宠，与 Mac 版共用角色图层和人设。本文对应 **1.0.2**。
 
 ## 下载与打开
 
@@ -24,7 +24,7 @@ Windows 版使用 Qt 实现透明桌宠，与 Mac 版共用角色图层和人设
 需要 64 位 Windows、Python 3.12 和完整项目。在项目根目录打开 PowerShell：
 
 ```powershell
-.\windows\build.ps1 -Version 1.0.1_W
+.\windows\build.ps1 -Version 1.0.2_W
 ```
 
 输出 `dist\Yecatz-Windows-x64.zip`。脚本创建独立环境，安装依赖，打包素材、人设、更新助手及 croc；缺少组件或校验失败会中止。完整环境说明、离线准备及 GitHub Actions 入口见 [开发文档](../docs/development.md)。

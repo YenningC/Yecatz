@@ -61,17 +61,34 @@ private func drawPixels(_ rows: [String], x: CGFloat, y: CGFloat, unit: CGFloat,
 private enum Wardrobe {
     static var reading = false
     static var weather: WeatherLook?
-    static var pin: String? { secretStyle ? nil : weather?.pin }
-    static var suit: String { UserDefaults.standard.string(forKey: "wardrobe.suit") ?? "original" }
-    static var tie: String { UserDefaults.standard.string(forKey: "wardrobe.tie") ?? "original" }
-    static var neck: String { UserDefaults.standard.string(forKey: "wardrobe.neck") ?? (secretStyle ? nil : weather?.neck) ?? "none" }
-    static var pocket: String { UserDefaults.standard.string(forKey: "wardrobe.pocket") ?? "none" }
-    static var coat: String { UserDefaults.standard.string(forKey: "wardrobe.coat") ?? (secretStyle ? nil : weather?.coat) ?? "none" }
-    static var gloves: String { UserDefaults.standard.string(forKey: "wardrobe.gloves") ?? "none" }
-    static var mask: String { UserDefaults.standard.string(forKey: "wardrobe.mask") ?? "none" }
-    static var secretStyle: Bool { UserDefaults.standard.bool(forKey: "wardrobe.secretStyle") }
+    static private(set) var series = KanyeLook.wardrobe.first { $0.id == UserDefaults.standard.string(forKey: "wardrobe.series") }
+    static var lightPhase = 0
+    static func setSeries(_ look: KanyeLook?) {
+        series = look
+        if let look { UserDefaults.standard.set(look.id, forKey: "wardrobe.series") }
+        else { UserDefaults.standard.removeObject(forKey: "wardrobe.series") }
+    }
+    static var pin: String? { series == nil && !secretStyle ? weather?.pin : nil }
+    static var suit: String { series == nil ? saved("suit", default: "original") : "original" }
+    static var tie: String { series == nil ? saved("tie", default: "original") : "original" }
+    static var neck: String { series == nil ? saved("neck", default: (secretStyle ? nil : weather?.neck) ?? "none") : "none" }
+    static var pocket: String { series == nil ? saved("pocket") : "none" }
+    static var coat: String { series?.id ?? saved("coat", default: (secretStyle ? nil : weather?.coat) ?? "none") }
+    static var gloves: String { series.map { $0.id == "ye-glow" ? "glove-black" : "none" } ?? saved("gloves") }
+    static var mask: String { series.map { $0.id == "ye-yeezus" ? "jewel" : "none" } ?? saved("mask") }
+    static var secretStyle: Bool { series == nil && UserDefaults.standard.bool(forKey: "wardrobe.secretStyle") }
+
+    private static func saved(_ key: String, default fallback: String = "none") -> String {
+        UserDefaults.standard.string(forKey: "wardrobe." + key) ?? fallback
+    }
+    static let dropoutPack = Bundle.main.url(forResource: "cat-dropout-pack", withExtension: "png", subdirectory: "Wardrobe")
+        .flatMap(NSImage.init(contentsOf:))
+    private static let entryDropoutPack = Bundle.main.url(forResource: "cat-entry-dropout-pack", withExtension: "png", subdirectory: "Wardrobe")
+        .flatMap(NSImage.init(contentsOf:))
 
     static func choice(_ key: String) -> String {
+        if key == "series" { return series?.id ?? "none" }
+        if series == nil && (key == "neck" || key == "coat") { return saved(key, default: "auto") }
         switch key {
         case "suit": return suit
         case "tie": return tie
@@ -84,7 +101,23 @@ private enum Wardrobe {
         }
     }
 
+    static var coatFabric: NSColor? {
+        if let series, let rgb = UInt32(series.fabric, radix: 16) {
+            return NSColor(srgbRed: CGFloat(rgb >> 16 & 255) / 255,
+                           green: CGFloat(rgb >> 8 & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+        switch coat {
+        case "dropout-polo": return NSColor(srgbRed: 233/255, green: 144/255, blue: 165/255, alpha: 1)
+        case "tyler-jacket": return NSColor(srgbRed: 148/255, green: 54/255, blue: 51/255, alpha: 1)
+        case "parade-jacket": return NSColor(srgbRed: 223/255, green: 211/255, blue: 185/255, alpha: 1)
+        case "silver-racer": return NSColor(srgbRed: 174/255, green: 187/255, blue: 200/255, alpha: 1)
+        default: return nil
+        }
+    }
+
     static var fabric: NSColor {
+        if let coatFabric { return coatFabric }
         switch suit {
         case "navy": return NSColor(srgbRed: 0.204, green: 0.27, blue: 0.40, alpha: 1)
         case "wine": return NSColor(srgbRed: 0.33, green: 0.185, blue: 0.235, alpha: 1)
@@ -98,6 +131,12 @@ private enum Wardrobe {
         guard pin != nil || suit != "original" || tie != "original" || neck != "none" || pocket != "none" || coat != "none" || gloves != "none" || mask != "none" || (secretStyle && secretStage > 0) || (reading && name != "cat-entry") else { return original }
         let result = NSImage(size: original.size)
         result.lockFocus()
+        if coat == "dropout-polo", let pack = name == "cat-entry" ? entryDropoutPack : dropoutPack {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current?.imageInterpolation = .none
+            pack.draw(in: NSRect(origin: .zero, size: original.size), from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+        }
         original.draw(in: NSRect(origin: .zero, size: original.size))
         if mask == "jewel", let url = Bundle.main.url(forResource: "\(name)-clothes-jewel-erase", withExtension: "png", subdirectory: "Wardrobe"), let eraser = NSImage(contentsOf: url) {
             eraser.draw(in: NSRect(origin: .zero, size: original.size), from: .zero, operation: .destinationOut, fraction: 1)
@@ -140,10 +179,47 @@ private enum Wardrobe {
         result.unlockFocus()
         return result
     }
+    // Load only the selected collection's small transparent effects when changing outfits.
+    // The same front layers can be composed onto the standing and blinking bodies.
+    static func effectLayers(_ name: String) -> [[NSImage]] {
+        guard let series, series.frames > 0 else { return [] }
+        let effects = series.effects.filter { !(reading && $0 == "eyes") }
+        guard !effects.isEmpty else { return [] }
+        return (0..<series.frames).map { phase in
+            effects.compactMap { effect in
+                let filename = "\(name)-\(series.id)-\(effect)-\(phase)"
+                return Bundle.main.url(forResource: filename, withExtension: "png", subdirectory: "Wardrobe/Looks")
+                    .flatMap(NSImage.init(contentsOf:))
+            }
+        }
+    }
+
+    static func frames(_ name: String, stage: Int, layers: [[NSImage]]) -> [NSImage] {
+        let base = styled(name, secretStage: stage)
+        guard layers.contains(where: { !$0.isEmpty }) else { return [base] }
+        let size = NSSize(width: name == "cat-entry" ? 720 : 180, height: 220)
+        // Keep the combined cache at twice the desktop size instead of caching four
+        // copies of each original full-resolution sprite.
+        let canvasSize = NSSize(width: size.width * 2, height: size.height * 2)
+        let target = NSRect(origin: .zero, size: canvasSize)
+        return layers.map { overlays in
+            let image = NSImage(size: canvasSize)
+            image.lockFocus()
+            NSGraphicsContext.current?.imageInterpolation = .none
+            base.draw(in: target)
+            for overlay in overlays { overlay.draw(in: target) }
+            image.unlockFocus()
+            image.size = size
+            return image
+        }
+    }
+
 }
 
 private struct PetPose {
     static let spriteRect = NSRect(x: 20, y: 4, width: 180, height: 220)
+    private static let operaDrape = Bundle.main.url(forResource: "cat-opera-drape", withExtension: "png", subdirectory: "Wardrobe")
+        .flatMap(NSImage.init(contentsOf:))
     private static let restingArm = [
         NSPoint(x: 52, y: 44), NSPoint(x: 80, y: 44),
         NSPoint(x: 80, y: 63), NSPoint(x: 82, y: 79),
@@ -159,7 +235,7 @@ private struct PetPose {
     private static let seam = NSColor(srgbRed: 0.075, green: 0.064, blue: 0.075, alpha: 1)
     private static var fabric: NSColor { Wardrobe.fabric }
     private static var fabricLight: NSColor {
-        Wardrobe.suit == "original"
+        Wardrobe.suit == "original" && Wardrobe.coatFabric == nil
             ? NSColor(srgbRed: 0.25, green: 0.235, blue: 0.25, alpha: 1)
             : (Wardrobe.fabric.blended(withFraction: 0.2, of: .white) ?? Wardrobe.fabric)
     }
@@ -217,10 +293,16 @@ private struct PetPose {
             // The sleeve hides this edge of the jacket in the original pose.
             NSGraphicsContext.saveGraphicsState()
             resting.addClip()
+            if Wardrobe.coat == "dropout-polo" {
+                Wardrobe.dropoutPack?.draw(in: Self.spriteRect, from: .zero, operation: .sourceOver, fraction: 1)
+            }
             Self.seam.setFill()
             polygon(Self.jacketEdge.map(arm.screenPoint)).fill()
             Self.fabric.setFill()
             polygon(Self.jacketEdge.map { arm.screenPoint(NSPoint(x: $0.x + 2, y: $0.y + 2)) }).fill()
+            if arm.mirrored, Wardrobe.coat == "opera-cape" {
+                Self.operaDrape?.draw(in: Self.spriteRect, from: .zero, operation: .sourceOver, fraction: 1)
+            }
             NSGraphicsContext.restoreGraphicsState()
         }
         NSGraphicsContext.saveGraphicsState()
@@ -302,6 +384,14 @@ private struct PetPose {
             let rows = open ? openPaw : closedPaw
             let unit: CGFloat = 1.35
             drawPixels(rows, x: -8.1, y: -CGFloat(rows.count) * unit + 1, unit: unit, colors: pawColors)
+            if Wardrobe.series?.id == "ye-glow" {
+                let bright = (Wardrobe.lightPhase + (mirrored ? 2 : 0)) % 4
+                for i in 0..<3 {
+                    let light = i == bright ? NSColor(white: 0.97, alpha: 1)
+                        : NSColor(srgbRed: 0.96, green: 0.19, blue: 0.14, alpha: 1)
+                    fill(NSRect(x: CGFloat(i * 3 - 4), y: -6, width: 2, height: 2), light)
+                }
+            }
             // The claw tips extend from the fingers and follow the wrist.
             if claws > 0 {
                 NSColor(srgbRed: 1, green: 0.92, blue: 0.75, alpha: claws).setFill()
@@ -337,7 +427,7 @@ private struct TrashPerformance {
             drawPaper(at: left, leftHalf: true, alpha: alpha)
             drawPaper(at: right, leftHalf: false, alpha: alpha)
         }
-        guard !Wardrobe.secretStyle else { return }
+        guard !Wardrobe.secretStyle, Wardrobe.series?.effects.contains("eyes") != true else { return }
         let on = ease(0, 0.35) * (1 - ease(2.9, 3.3))
         let ink = NSColor(white: 0.07, alpha: on)
         fill(NSRect(x: 71, y: 158, width: 78, height: 3), ink)
@@ -569,9 +659,9 @@ fileprivate enum Interaction {
 }
 
 final class PetView: NSView {
-    var cat = Wardrobe.styled("cat")
-    var blinkCat = Wardrobe.styled("cat-blink")
-    var entryCat = Wardrobe.styled("cat-entry")
+    private var idleFrames: [NSImage] = []
+    private var blinkFrames: [NSImage] = []
+    private var entryFrames: [NSImage] = []
     private lazy var jewelSparks: [NSImage?] = (0..<12).map { index in
         Bundle.main.url(forResource: "cat-clothes-jewel-spark-\(index)", withExtension: "png", subdirectory: "Wardrobe").flatMap(NSImage.init(contentsOf:))
     }
@@ -583,6 +673,7 @@ final class PetView: NSView {
     private var secretStage = 3
 
     func equipSecretStyle() {
+        Wardrobe.setSeries(nil)
         UserDefaults.standard.set(true, forKey: "wardrobe.secretStyle")
         secretStart = ProcessInfo.processInfo.systemUptime
         secretStage = 0
@@ -591,9 +682,10 @@ final class PetView: NSView {
     }
 
     func refreshWardrobe() {
-        cat = Wardrobe.styled("cat", secretStage: secretStage)
-        blinkCat = Wardrobe.styled("cat-blink", secretStage: secretStage)
-        entryCat = Wardrobe.styled("cat-entry", secretStage: secretStage)
+        let frontLayers = Wardrobe.effectLayers("cat")
+        idleFrames = Wardrobe.frames("cat", stage: secretStage, layers: frontLayers)
+        blinkFrames = Wardrobe.frames("cat-blink", stage: secretStage, layers: frontLayers)
+        entryFrames = Wardrobe.frames("cat-entry", stage: secretStage, layers: Wardrobe.effectLayers("cat-entry"))
         needsDisplay = true
     }
     var weatherBackdrop: NSImage?
@@ -601,7 +693,7 @@ final class PetView: NSView {
         guard Wardrobe.weather != look else { return }
         Wardrobe.weather = look
         weatherBackdrop = look.flatMap { Bundle.main.url(forResource: "backdrop-" + $0.backdrop, withExtension: "png", subdirectory: "Weather") }.flatMap(NSImage.init(contentsOf:))
-        refreshWardrobe()
+        if Wardrobe.series == nil { refreshWardrobe() } else { needsDisplay = true }
     }
     private var trashAnimationStart: TimeInterval?
     private var trashAnimationTimer: Timer?
@@ -652,9 +744,14 @@ final class PetView: NSView {
     override var isOpaque: Bool { false }
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        refreshWardrobe()
         registerForDraggedTypes([.fileURL])
     }
-    required init?(coder: NSCoder) { super.init(coder: coder); registerForDraggedTypes([.fileURL]) }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        refreshWardrobe()
+        registerForDraggedTypes([.fileURL])
+    }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverTracking { removeTrackingArea(hoverTracking) }
@@ -750,6 +847,11 @@ final class PetView: NSView {
         NSGraphicsContext.current?.imageInterpolation = .none
         weatherBackdrop?.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1)
         let uptime = ProcessInfo.processInfo.systemUptime
+        let phase = tick / 4
+        Wardrobe.lightPhase = phase % 4
+        let cat = idleFrames[phase % idleFrames.count]
+        let blinkCat = blinkFrames[phase % blinkFrames.count]
+        let entryCat = entryFrames[phase % entryFrames.count]
         let breath = CGFloat(sin(Double(tick) * 0.10))
         let height: CGFloat = 220 + breath * 2
         let width: CGFloat = 180 + breath * 0.8
@@ -963,6 +1065,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let transfer = TransferSession()
     private let relayTransfer = CrocTransfer()
     private var updateTask: Task<Void, Never>?
+    private var wardrobeChoices = [NSMenuItem]()
     private var updateMenuItem: NSMenuItem?
     private var updateInstalling = false
     var entryStart: Date?
@@ -987,6 +1090,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, self.pet.transferState == .idle else { return }
             self.cancelEntry()
             self.pet.equipSecretStyle()
+            self.updateWardrobeChecks()
         }
         configureTransfer()
         configureRelayTransfer()
@@ -1040,12 +1144,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wardrobeMenu.addItem(automatic)
         wardrobeMenu.addItem(menuItem("天气城市…", action: #selector(chooseWeatherCity)))
         wardrobeMenu.addItem(.separator())
+        let series = [("恢复日常穿搭", "none")] + KanyeLook.wardrobe.map { ($0.label, $0.id) }
         for (title, key, choices) in [
+            ("Kanye 系列", "series", series),
             ("西装颜色", "suit", [("原色", "original"), ("深海蓝", "navy"), ("酒红", "wine"), ("墨绿", "green")]),
             ("领带颜色", "tie", [("原色", "original"), ("暗红", "red"), ("蓝色", "blue"), ("金色", "gold")]),
             ("颈部配饰", "neck", [("按天气", "auto"), ("不佩戴", "none"), ("酒红围巾", "scarf-wine"), ("奶油围巾", "scarf-cream"), ("黑色领结", "bow-black"), ("暗红领结", "bow-red"), ("炭灰围巾", "scarf-charcoal"), ("象牙白领结", "bow-ivory")]),
             ("口袋巾", "pocket", [("不佩戴", "none"), ("象牙白", "pocket-white"), ("暗红", "pocket-red")]),
-            ("礼服", "coat", [("按天气", "auto"), ("不佩戴", "none"), ("礼服", "formal"), ("燕尾服", "tails"), ("双排扣西装", "double-breasted"), ("马甲", "waistcoat")]),
+            ("上装", "coat", [("按天气", "auto"), ("不佩戴", "none"), ("礼服", "formal"), ("燕尾服", "tails"), ("双排扣西装", "double-breasted"), ("马甲", "waistcoat"), ("歌剧披风", "opera-cape"), ("白金仪仗礼服", "parade-jacket"), ("银翼赛车夹克", "silver-racer"), ("Tyler 红皮衣", "tyler-jacket"), ("Dropout 粉色 Polo", "dropout-polo")]),
             ("手套", "gloves", [("不佩戴", "none"), ("白色", "glove-white"), ("黑色", "glove-black")]),
             ("口罩", "mask", [("不佩戴", "none"), ("黑色", "walker"), ("镶钻全脸面罩", "jewel")])
         ] {
@@ -1054,14 +1160,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for (label, value) in choices {
                 let choice = menuItem(label, action: #selector(chooseWardrobe(_:)))
                 choice.representedObject = ["key": key, "value": value]
-                let selected = ["neck", "coat"].contains(key)
-                    ? (UserDefaults.standard.string(forKey: "wardrobe.\(key)") ?? "auto") : Wardrobe.choice(key)
-                choice.state = selected == value ? .on : .off
+                wardrobeChoices.append(choice)
                 submenu.addItem(choice)
             }
             item.submenu = submenu
             wardrobeMenu.addItem(item)
         }
+        updateWardrobeChecks()
         wardrobeItem.submenu = wardrobeMenu
         menu.addItem(wardrobeItem)
         let updateItem = menuItem("检查更新…", action: #selector(checkForUpdates))
@@ -1132,17 +1237,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dailyWeather.refresh()
     }
 
+    private func updateWardrobeChecks() {
+        for item in wardrobeChoices {
+            guard let info = item.representedObject as? [String: String], let key = info["key"] else { continue }
+            item.state = Wardrobe.choice(key) == info["value"] ? .on : .off
+        }
+    }
     @objc private func chooseWardrobe(_ item: NSMenuItem) {
         guard let info = item.representedObject as? [String: String],
-              let key = info["key"], let value = info["value"],
-              ["suit", "tie", "neck", "pocket", "coat", "gloves", "mask"].contains(key) else { return }
-        if value == "auto" {
-            UserDefaults.standard.removeObject(forKey: "wardrobe.\(key)")
+              let key = info["key"], let value = info["value"] else { return }
+        if key == "series" {
+            let look = KanyeLook.wardrobe.first { $0.id == value }
+            guard value == "none" || look != nil else { return }
+            Wardrobe.setSeries(look)
         } else {
-            UserDefaults.standard.set(value, forKey: "wardrobe.\(key)")
+            Wardrobe.setSeries(nil)
+            if value == "auto" {
+                UserDefaults.standard.removeObject(forKey: "wardrobe." + key)
+            } else {
+                UserDefaults.standard.set(value, forKey: "wardrobe." + key)
+            }
+            UserDefaults.standard.set(false, forKey: "wardrobe.secretStyle")
         }
-        UserDefaults.standard.set(false, forKey: "wardrobe.secretStyle")
-        item.menu?.items.forEach { $0.state = $0 === item ? .on : .off }
+        updateWardrobeChecks()
         pet.refreshWardrobe()
     }
 

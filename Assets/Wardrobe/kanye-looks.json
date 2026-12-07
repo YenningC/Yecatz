@@ -1,0 +1,14 @@
+[
+  {"id":"dropout-polo","label":"College Dropout · 粉色 Polo","fabric":"e990a5","frames":0,"effects":[]},
+  {"id":"ye-stronger","label":"Stronger · 百叶窗眼镜","fabric":"d8d0b9","frames":1,"effects":["eyes"]},
+  {"id":"ye-glow","label":"Glow in the Dark · 扫描灯","fabric":"242831","frames":4,"effects":["eyes","lights"]},
+  {"id":"ye-808s","label":"808s · 心跳灰西装","fabric":"8c8b90","pants":"676670","frames":4,"effects":["lights"]},
+  {"id":"ye-pastelle","label":"Pastelle · 蓝红棒球夹克","fabric":"3869a4","pants":"454d61","shoes":"e6ddcd","frames":0,"effects":[]},
+  {"id":"ye-runaway","label":"Runaway · 红西装","fabric":"c04646","pants":"b73c42","shoes":"d64e48","frames":0,"effects":[]},
+  {"id":"ye-coachella","label":"Coachella · 印花丝衫","fabric":"dec8a5","pants":"65869e","shoes":"ccb291","frames":0,"effects":[]},
+  {"id":"ye-throne","label":"Watch the Throne · 皮褶裙","fabric":"2d2b2e","frames":0,"effects":[]},
+  {"id":"ye-yeezus","label":"Yeezus · 镶钻面罩","fabric":"35413e","frames":0,"effects":[]},
+  {"id":"ye-pablo","label":"Pablo · 酒红字母衫","fabric":"742f39","frames":0,"effects":[]},
+  {"id":"ye-met","label":"Met Gala · 水晶丹宁","fabric":"7994a5","pants":"607b96","frames":4,"effects":["lights"]},
+  {"id":"ye-donda","label":"Donda · 红羽绒与橙靴","fabric":"c73339","pants":"9c2832","shoes":"e7782c","frames":0,"effects":[]}
+]
