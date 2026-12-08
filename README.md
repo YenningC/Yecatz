@@ -8,7 +8,7 @@
 
 [下载程序](https://github.com/YenningC/Yecatz/releases) · [Windows 说明](windows/README.md) · [从源码构建](docs/development.md) · [测试与验收](docs/testing.md)
 
-本文对应 **1.0.2**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
+本文对应 **1.0.3**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
 
 ## 下载与启动
 
@@ -16,8 +16,8 @@
 
 | 系统 | 安装包 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.2_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
-| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.2_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
+| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.3_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
+| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.3_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
 
 macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口。Mac 应用目前未经过 Apple 公证；首次打开若被系统拦截，确认下载来源后，可到「系统设置 → 隐私与安全性」选择「仍要打开」。Intel Mac 只有在 Release 提供 `Yecatz-macOS-x64.zip` 时才有对应安装包。
 
@@ -72,6 +72,22 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 | Pablo | 酒红色宽上衣，胸前印着两行巡演字样 |
 | Met Gala | 水晶丹宁夹克配破洞牛仔裤，肩胸处的水晶轮流闪光 |
 | Donda | 红色短羽绒、暗红长裤和亮橙色靴子 |
+
+### A$AP Rocky、The Weeknd 和 Prince
+
+1.0.3 新增了以下三个衣装系列。在「衣橱」中打开艺人名字，点选整套造型。三个系列都支持侧身入场、转向和眨眼，选「恢复日常穿搭」可以换回之前的搭配。
+
+**A$AP Rocky · 6 套**。粉色卷发筒搭黑西装，耳尖从两边露出。其余造型从黑丹宁的白色车线到系在下巴的 Babushka 印花丝巾，还有鲑粉色 Loewe 西装、2021 Met Gala 的拼布披毯、2023 年叠穿水钻牛仔裤的格裙。[发卷造型参考](https://www.redcarpet-fashionawards.com/2026/07/21/aap-rocky-turns-fenty-skin-launch-into-a-fashion-moment/) · [Rocky 自述穿搭](https://www.vogue.com/slideshow/life-in-looks-asap-rocky) · [2023 Met Gala 造型](https://www.vogue.com/article/rihanna-asap-rocky-met-gala-2023)
+
+<img src="docs/media/rocky-collection.png" alt="Yecatz 的六套 A$AP Rocky 衣装" width="760">
+
+**The Weeknd · 16 套**。从 Mod Club 首演的迷彩夹克，到 Starboy 的皮衣十字链、After Hours 的红西装、AMAs 绷带、Save Your Tears 的亮片礼服、超级碗的水晶西装，再到 Dawn FM 的银鬓、欧洲巡演的银面具和北美巡演的金面具与手套。Kiss Land 棒球夹克和 My Dear Melancholy, 做旧背心取材于官方服饰系列。[首演夹克](https://pitchfork.com/news/61012-the-weeknd-returns-to-torontos-mod-club-site-of-his-first-performance-for-career-spanning-set/) · [超级碗礼服](https://vogue.sg/matthew-m-williams-the-weeknd-super-bowl/) · [金面具原设计](https://www.kiki-inc.com/work/the-weeknd-x-hajime-sorayama-after-hours-til-dawn-2025-north-america-tour)
+
+<img src="docs/media/weeknd-collection.png" alt="Yecatz 的十六套 The Weeknd 专辑、MV、红毯及巡演衣装" width="760">
+
+**Prince · 7 套**。Purple Rain 紫色长礼服、Raspberry Beret 云朵套装、Kiss 黑色短上衣、Lovesexy 黑白波点、1991 VMAs 黄蕾丝、2007 超级碗蓝绿西装，以及 2015 格莱美的金属橙阔腿装。[Purple Rain 馆藏](https://mnhs.gitlab.io/archive/mplsmusic/www.mnhs.org/collections/mplsmusic/featured_objects/princes_costume.html) · [云朵靴与金属橙舞台鞋](https://www.vogue.com/slideshow/prince-shoe-exhibit-paisley-park)
+
+<img src="docs/media/prince-collection.png" alt="Yecatz 穿着七套 Prince 经典舞台装" width="760">
 
 ### 随天气搭配
 

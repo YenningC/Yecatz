@@ -30,7 +30,13 @@ class KanyeLooksTests(unittest.TestCase):
         pet = self.pet
         pet.settings.update(wardrobe_tie="gold", wardrobe_mask="walker", wardrobe_coat="waistcoat")
         original = dict(pet.settings)
-        self.assertEqual(len(yecatz.LOOKS), 12)
+        self.assertEqual(len(yecatz.COLLECTIONS["Kanye 系列"]), 12)
+        self.assertEqual({look["id"] for look in yecatz.COLLECTIONS["A$AP Rocky 系列"]},
+                         {"rocky-babushka", "rocky-quilt", "rocky-kilt", "rocky-pink", "rocky-denim", "rocky-rollers"})
+        self.assertEqual(len(yecatz.COLLECTIONS["The Weeknd 系列"]), 16)
+        self.assertEqual(len(yecatz.COLLECTIONS["Prince 系列"]), 7)
+        all_ids = [look["id"] for looks in yecatz.COLLECTIONS.values() for look in looks]
+        self.assertEqual(len(set(all_ids)), len(all_ids))
         for key in yecatz.LOOKS:
             with self.subTest(look=key):
                 for sprite in ("cat", "cat-blink", "cat-entry"):
@@ -38,7 +44,7 @@ class KanyeLooksTests(unittest.TestCase):
                     self.assertTrue(path.is_file(), path)
                 pet.set_wardrobe("series", key)
                 self.assertEqual(pet.wardrobe_value("coat"), key)
-                self.assertEqual(pet.wardrobe_value("gloves"), "glove-black" if key == "ye-glow" else "none")
+                self.assertEqual(pet.wardrobe_value("gloves"), yecatz.LOOKS[key].get("gloves", "none"))
                 self.assertEqual(pet.wardrobe_value("mask"), "jewel" if key == "ye-yeezus" else "none")
                 self.assertEqual(pet.wardrobe_value("tie"), "original")
                 self.assertEqual(pet.wardrobe_value("neck"), "none")
@@ -51,6 +57,18 @@ class KanyeLooksTests(unittest.TestCase):
         pet.set_wardrobe("neck", "bow-ivory")
         self.assertIsNone(pet.series)
         self.assertEqual(pet.wardrobe_value("neck"), "bow-ivory")
+
+    def test_switch_between_collections_then_restore_daily_outfit(self):
+        pet = self.pet
+        pet.set_wardrobe("neck", "scarf-wine")
+        pet.set_wardrobe("series", "wk-gold")
+        self.assertEqual(pet.wardrobe_value("gloves"), "glove-gold")
+        pet.set_wardrobe("series", "pr-purple")
+        self.assertEqual(pet.wardrobe_value("gloves"), "none")
+        pet.set_wardrobe("series", "rocky-babushka")
+        self.assertEqual(pet.settings["wardrobe_series"], "rocky-babushka")
+        pet.set_wardrobe("series", None)
+        self.assertEqual(pet.wardrobe_value("neck"), "scarf-wine")
 
     def test_cached_phase_reaches_walk_blink_and_gesture(self):
         pet = self.pet

@@ -106,5 +106,5 @@ Windows 的详细逐项要求见 [Windows 适配与验收](windows-compatibility
 
 ```bash
 xcrun swiftc macos/Updates.swift tools/verify_mac_release.swift -o /tmp/yecatz-verify-release
-/tmp/yecatz-verify-release dist/Yecatz-macOS-arm64.zip /path/to/extracted/Yecatz.app 1.0.2_M
+/tmp/yecatz-verify-release dist/Yecatz-macOS-arm64.zip /path/to/extracted/Yecatz.app 1.0.3_M
 ```

@@ -1,0 +1,18 @@
+[
+  {"id":"wk-trilogy","label":"Mod Club · 首演迷彩","fabric":"717356","frames":0,"effects":[],"pants":"34383c","shoes":"393735"},
+  {"id":"wk-kissland","label":"Kiss Land · 周年棒球夹克","fabric":"388260","frames":0,"effects":[],"pants":"303b3b","shoes":"424444"},
+  {"id":"wk-hills","label":"The Hills · 缎面飞行夹克","fabric":"45464c","frames":0,"effects":[],"pants":"37363b","shoes":"343338"},
+  {"id":"wk-oscars","label":"Oscars 2016 · 缎领礼服","fabric":"302e34","frames":0,"effects":[]},
+  {"id":"wk-starboy","label":"Starboy · 黑皮革与十字架","fabric":"302e35","frames":0,"effects":[],"pants":"323036","shoes":"363337"},
+  {"id":"wk-legend","label":"Legend of the Fall · 漂洗丹宁","fabric":"688191","frames":0,"effects":[]},
+  {"id":"wk-melancholy","label":"My Dear Melancholy, · 做旧背心","fabric":"55585e","frames":0,"effects":[]},
+  {"id":"wk-afterhours","label":"After Hours · 红西装墨镜","fabric":"bc322e","frames":1,"effects":["eyes"],"gloves":"glove-black"},
+  {"id":"wk-bandages","label":"AMAs · 绷带红西装","fabric":"ac3435","frames":0,"effects":[],"gloves":"glove-black"},
+  {"id":"wk-tears","label":"Save Your Tears · 舞厅亮片","fabric":"a23448","frames":0,"effects":[],"gloves":"glove-black"},
+  {"id":"wk-superbowl","label":"Super Bowl LV · 水晶红西装","fabric":"cb303e","frames":4,"effects":["lights"],"gloves":"glove-black"},
+  {"id":"wk-dawn","label":"Dawn FM · 银鬓电台","fabric":"353539","frames":0,"effects":[]},
+  {"id":"wk-stage","label":"After Hours Til Dawn · 黑色巡演装","fabric":"29292e","frames":0,"effects":[]},
+  {"id":"wk-chrome","label":"欧洲巡演 · 银面具白舞台装","fabric":"dedbd2","frames":0,"effects":[],"pants":"bbbab3","shoes":"d5d3cd"},
+  {"id":"wk-saopaulo","label":"São Paulo · 黑金长袍","fabric":"272329","frames":0,"effects":[]},
+  {"id":"wk-gold","label":"北美巡演 · 金面具与金手套","fabric":"282930","frames":0,"effects":[],"gloves":"glove-gold"}
+]

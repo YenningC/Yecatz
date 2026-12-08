@@ -27,7 +27,12 @@ import chat_memory
 VERSION = updates.installed_version()
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 ASSETS = ROOT / "Assets"
-LOOKS = {look["id"]: look for look in json.loads((ASSETS / "Wardrobe" / "kanye-looks.json").read_text(encoding="utf-8"))}
+WARDROBE_DIR = ASSETS / "Wardrobe"
+COLLECTIONS = {
+    entry["title"]: json.loads((WARDROBE_DIR / entry["file"]).read_text(encoding="utf-8"))
+    for entry in json.loads((WARDROBE_DIR / "collections.json").read_text(encoding="utf-8"))
+}
+LOOKS = {look["id"]: look for collection in COLLECTIONS.values() for look in collection}
 WARDROBE_DEFAULTS = {"suit": "original", "tie": "original", "coat": "auto", "neck": "auto",
                      "mask": "none", "gloves": "none", "pocket": "none"}
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Yecatz"
@@ -283,14 +288,15 @@ class Pet(QWidget):
         self.add_action(wardrobe, "天气城市…", self.choose_weather_city)
         wardrobe.addSeparator()
         self.wardrobe_checks = []
-        series_menu = wardrobe.addMenu("Kanye 系列")
-        series_group = QActionGroup(series_menu)
-        for value, label in [(None, "恢复日常穿搭")] + [(look["id"], look["label"]) for look in LOOKS.values()]:
-            action = series_menu.addAction(label)
-            action.setCheckable(True)
-            series_group.addAction(action)
-            action.triggered.connect(lambda checked=False, v=value: self.set_wardrobe("series", v))
-            self.wardrobe_checks.append(("series", value, action))
+        for title, looks in COLLECTIONS.items():
+            series_menu = wardrobe.addMenu(title)
+            series_group = QActionGroup(series_menu)
+            for value, label in [(None, "恢复日常穿搭")] + [(look["id"], look["label"]) for look in looks]:
+                action = series_menu.addAction(label)
+                action.setCheckable(True)
+                series_group.addAction(action)
+                action.triggered.connect(lambda checked=False, v=value: self.set_wardrobe("series", v))
+                self.wardrobe_checks.append(("series", value, action))
         for title, key, choices in (
             ("西装颜色", "suit", (("原色", "original"), ("深海蓝", "navy"), ("酒红", "wine"), ("墨绿", "green"))),
             ("领带颜色", "tie", (("原色", "original"), ("暗红", "red"), ("蓝色", "blue"), ("金色", "gold"))),
@@ -515,8 +521,8 @@ class Pet(QWidget):
                 return identifier
             if part == "mask" and identifier == "ye-yeezus":
                 return "jewel"
-            if part == "gloves" and identifier == "ye-glow":
-                return "glove-black"
+            if part == "gloves":
+                return series.get("gloves", "none")
             return "original" if part in ("suit", "tie") else "none"
         chosen = self.settings.get("wardrobe_" + part)
         if chosen is not None and chosen != "auto":
@@ -916,7 +922,9 @@ class Pet(QWidget):
                     ["..########..", "..#oooooo#..", ".#ooooooo#..", ".#ooooooo##.", "#oooosoooo#.", "#ooosooosoo#", "#ooosooosoo#", ".#ooosooo##.", "..########.."])
             glove = self.wardrobe_value("gloves")
             colors = {"#": "#331f14", "o": "#d48c4f", "s": "#a86338", "p": "#ed997a"}
-            if glove != "none":
+            if glove == "glove-gold":
+                colors = {"#": "#402b19", "o": "#cf9c52", "s": "#85592e", "p": "#ffde94"}
+            elif glove != "none":
                 colors = dict(zip(("#", "o", "s", "p"), ("#212121", "#dedede", "#adadad", "#f5f5f5") if glove == "glove-white" else ("#212121", "#3d3d3d", "#292929", "#575757")))
             self.draw_pixels(painter, rows, -8.1, -len(rows) * 1.35 + 1, 1.35, colors)
             if series and series["id"] == "ye-glow":

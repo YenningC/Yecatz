@@ -61,9 +61,9 @@ private func drawPixels(_ rows: [String], x: CGFloat, y: CGFloat, unit: CGFloat,
 private enum Wardrobe {
     static var reading = false
     static var weather: WeatherLook?
-    static private(set) var series = KanyeLook.wardrobe.first { $0.id == UserDefaults.standard.string(forKey: "wardrobe.series") }
+    static private(set) var series = WardrobeCollection.allLooks.first { $0.id == UserDefaults.standard.string(forKey: "wardrobe.series") }
     static var lightPhase = 0
-    static func setSeries(_ look: KanyeLook?) {
+    static func setSeries(_ look: WardrobeLook?) {
         series = look
         if let look { UserDefaults.standard.set(look.id, forKey: "wardrobe.series") }
         else { UserDefaults.standard.removeObject(forKey: "wardrobe.series") }
@@ -74,7 +74,7 @@ private enum Wardrobe {
     static var neck: String { series == nil ? saved("neck", default: (secretStyle ? nil : weather?.neck) ?? "none") : "none" }
     static var pocket: String { series == nil ? saved("pocket") : "none" }
     static var coat: String { series?.id ?? saved("coat", default: (secretStyle ? nil : weather?.coat) ?? "none") }
-    static var gloves: String { series.map { $0.id == "ye-glow" ? "glove-black" : "none" } ?? saved("gloves") }
+    static var gloves: String { series.map { $0.gloves ?? "none" } ?? saved("gloves") }
     static var mask: String { series.map { $0.id == "ye-yeezus" ? "jewel" : "none" } ?? saved("mask") }
     static var secretStyle: Bool { series == nil && UserDefaults.standard.bool(forKey: "wardrobe.secretStyle") }
 
@@ -254,6 +254,12 @@ private struct PetPose {
     ]
     private static var pawColors: [Character: NSColor] {
       if Wardrobe.gloves != "none" {
+        if Wardrobe.gloves == "glove-gold" {
+            return ["#": NSColor(srgbRed: 0.25, green: 0.17, blue: 0.10, alpha: 1),
+                    "o": NSColor(srgbRed: 0.81, green: 0.61, blue: 0.32, alpha: 1),
+                    "s": NSColor(srgbRed: 0.52, green: 0.35, blue: 0.18, alpha: 1),
+                    "p": NSColor(srgbRed: 1, green: 0.87, blue: 0.58, alpha: 1)]
+        }
         let white = Wardrobe.gloves == "glove-white"
         return ["#": NSColor(white: 0.13, alpha: 1),
                 "o": NSColor(white: white ? 0.87 : 0.24, alpha: 1),
@@ -1144,9 +1150,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wardrobeMenu.addItem(automatic)
         wardrobeMenu.addItem(menuItem("天气城市…", action: #selector(chooseWeatherCity)))
         wardrobeMenu.addItem(.separator())
-        let series = [("恢复日常穿搭", "none")] + KanyeLook.wardrobe.map { ($0.label, $0.id) }
-        for (title, key, choices) in [
-            ("Kanye 系列", "series", series),
+        let collections = WardrobeCollection.bundled.map { collection in
+            (collection.title, "series", [("恢复日常穿搭", "none")] + collection.looks.map { ($0.label, $0.id) })
+        }
+        for (title, key, choices) in collections + [
             ("西装颜色", "suit", [("原色", "original"), ("深海蓝", "navy"), ("酒红", "wine"), ("墨绿", "green")]),
             ("领带颜色", "tie", [("原色", "original"), ("暗红", "red"), ("蓝色", "blue"), ("金色", "gold")]),
             ("颈部配饰", "neck", [("按天气", "auto"), ("不佩戴", "none"), ("酒红围巾", "scarf-wine"), ("奶油围巾", "scarf-cream"), ("黑色领结", "bow-black"), ("暗红领结", "bow-red"), ("炭灰围巾", "scarf-charcoal"), ("象牙白领结", "bow-ivory")]),
@@ -1247,7 +1254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let info = item.representedObject as? [String: String],
               let key = info["key"], let value = info["value"] else { return }
         if key == "series" {
-            let look = KanyeLook.wardrobe.first { $0.id == value }
+            let look = WardrobeCollection.allLooks.first { $0.id == value }
             guard value == "none" || look != nil else { return }
             Wardrobe.setSeries(look)
         } else {

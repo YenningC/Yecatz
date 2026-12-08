@@ -1,7 +1,7 @@
 [
   {"id":"dropout-polo","label":"College Dropout · 粉色 Polo","fabric":"e990a5","frames":0,"effects":[]},
   {"id":"ye-stronger","label":"Stronger · 百叶窗眼镜","fabric":"d8d0b9","frames":1,"effects":["eyes"]},
-  {"id":"ye-glow","label":"Glow in the Dark · 扫描灯","fabric":"242831","frames":4,"effects":["eyes","lights"]},
+  {"id":"ye-glow","label":"Glow in the Dark · 扫描灯","fabric":"242831","gloves":"glove-black","frames":4,"effects":["eyes","lights"]},
   {"id":"ye-808s","label":"808s · 心跳灰西装","fabric":"8c8b90","pants":"676670","frames":4,"effects":["lights"]},
   {"id":"ye-pastelle","label":"Pastelle · 蓝红棒球夹克","fabric":"3869a4","pants":"454d61","shoes":"e6ddcd","frames":0,"effects":[]},
   {"id":"ye-runaway","label":"Runaway · 红西装","fabric":"c04646","pants":"b73c42","shoes":"d64e48","frames":0,"effects":[]},

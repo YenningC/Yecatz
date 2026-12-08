@@ -18,7 +18,7 @@ private func shoeTop(x: Int, cell: Int?) -> Int {
 
 // Work from the base sprite's ink and shading so folds, leg movement, and the
 // outer silhouette are still visible even when the suit and shoes are all red.
-private func tintLowerBody(_ target: NSBitmapImageRep, base: NSBitmapImageRep, entry: Bool, look: KanyeLook) {
+private func tintLowerBody(_ target: NSBitmapImageRep, base: NSBitmapImageRep, entry: Bool, look: WardrobeLook) {
     let pants = look.pants.map(rgb), shoes = look.shoes.map(rgb)
     guard pants != nil || shoes != nil else { return }
     let width = entry ? 720 : 180
@@ -49,7 +49,7 @@ private func tintLowerBody(_ target: NSBitmapImageRep, base: NSBitmapImageRep, e
     }
 }
 
-private func renderBody(_ look: KanyeLook, base: NSBitmapImageRep, suit: NSBitmapImageRep, entry: Bool) -> NSBitmapImageRep {
+private func renderBody(_ look: WardrobeLook, base: NSBitmapImageRep, suit: NSBitmapImageRep, entry: Bool) -> NSBitmapImageRep {
     let cells = entry ? 4 : 1
     let details = bitmap(180*cells, 220)
     for i in 0..<cells {
@@ -63,6 +63,23 @@ private func renderBody(_ look: KanyeLook, base: NSBitmapImageRep, suit: NSBitma
             canvas.drawStageLook(look.id, center:c, side:side, cell:cell)
         case "ye-throne", "ye-yeezus", "ye-pablo", "ye-met":
             canvas.drawTourLook(look.id, center:c, side:side, cell:cell)
+        case "rocky-babushka":
+            canvas.drawRockyScarfBody(center:c, side:side, cell:cell)
+        case "rocky-quilt", "rocky-kilt":
+            canvas.drawRockyMet(look.id, center:c, side:side, cell:cell)
+        case "rocky-pink", "rocky-denim":
+            canvas.drawRockyTailored(look.id, center:c, side:side, cell:cell)
+        case "wk-trilogy","wk-kissland","wk-hills","wk-starboy":
+            canvas.drawWeekndEarly(look.id, center:c, side:side, cell:cell)
+        case "wk-stage","wk-chrome","wk-saopaulo":
+            canvas.drawWeekndTour(look.id, center:c, side:side, cell:cell)
+        case "pr-purple","pr-orange":
+            canvas.drawPrinceFormal(look.id, center:c, side:side, cell:cell)
+        case "pr-cloud","pr-dots","pr-yellow":
+            canvas.drawPrinceStage(look.id, center:c, side:side, cell:cell)
+        case "rocky-rollers","wk-legend","wk-oscars","wk-melancholy","wk-dawn","wk-afterhours","wk-bandages","wk-tears",
+             "wk-superbowl","wk-gold","pr-bowl","pr-kiss":
+            canvas.drawPerformanceLook(look.id, center:c, cell:cell)
         default: preconditionFailure("Unknown coat \(look.id)")
         }
     }
@@ -72,19 +89,41 @@ private func renderBody(_ look: KanyeLook, base: NSBitmapImageRep, suit: NSBitma
     for y in 0..<base.pixelsHigh {
         let sy = y*220/base.pixelsHigh
         let longHem = (look.id == "ye-yeezus" || look.id == "ye-throne") && ((entry ? 170 : 175)...188).contains(sy)
-        let pufferSleeve = look.id == "ye-donda" && (120...158).contains(sy)
+        // An alpha value of 254 marks a tailored edge that extends past the base sprite.
         for x in 0..<base.pixelsWide {
             let sx = x*details.pixelsWide/base.pixelsWide
             let src = details.bitmapData! + sy*details.bytesPerRow + sx*4
             guard src[3] != 0 else { continue }
             let idx = y*base.bytesPerRow + x*4
             let p = base.bitmapData! + idx
-            let outside = longHem || (pufferSleeve && src[3] == 254)
+            let outside = longHem || src[3] == 254
             guard outside || p[3] != 0 else { continue }
             if Int(p[0])-Int(p[1]) > 18 && Int(p[1])-Int(p[2]) > 7 { continue }
             let dst = layer.bitmapData! + idx
             dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2]
             dst[3] = outside ? 255 : p[3]
+        }
+    }
+    let headwear = ["rocky-babushka","rocky-rollers","wk-bandages","wk-dawn","wk-chrome","wk-gold","pr-bowl"]
+    if headwear.contains(look.id) {
+        let scarf = bitmap(details.pixelsWide, details.pixelsHigh)
+        for i in 0..<cells {
+            let canvas = Canvas(image:scarf, offset:180*i), cell: Int? = entry ? i : nil
+            switch look.id {
+            case "rocky-babushka": canvas.drawRockyHeadscarf(cell:cell)
+            case "rocky-rollers": canvas.drawRockyRollers(cell:cell)
+            case "pr-bowl": canvas.drawPrinceWrap(cell:cell)
+            default: canvas.drawWeekndMask(look.id,cell:cell)
+            }
+        }
+        // Headwear sits over fur. Transparent openings retain the original face and blink.
+        for y in 0..<layer.pixelsHigh {
+            let srcRow = scarf.bitmapData! + (y*scarf.pixelsHigh/layer.pixelsHigh)*scarf.bytesPerRow
+            let targetRow = layer.bitmapData! + y*layer.bytesPerRow
+            for x in 0..<layer.pixelsWide {
+                let src = srcRow + (x*scarf.pixelsWide/layer.pixelsWide)*4
+                if src[3] != 0 { (targetRow + x*4).update(from:src, count:4) }
+            }
         }
     }
     return layer
@@ -116,15 +155,32 @@ private extension Canvas {
     }
 }
 
-private func generateKanyeLooks() throws {
+private func generateGoldGloves(_ name: String, wardrobe: URL) throws {
+    let gloves = try load("Assets/Wardrobe/\(name)-clothes-glove-white.png")
+    let gold = [(66,46,31), (129,87,48), (208,161,88), (250,221,153)]
+    for y in 0..<gloves.pixelsHigh {
+        for x in 0..<gloves.pixelsWide {
+            let p = gloves.bitmapData! + y*gloves.bytesPerRow + x*4
+            guard p[3] > 0 else { continue }
+            let luminance = Int(p[0])*255/Int(p[3])
+            let rgb = gold[luminance < 66 ? 0 : luminance < 150 ? 1 : luminance < 225 ? 2 : 3]
+            p[0] = UInt8(rgb.0); p[1] = UInt8(rgb.1); p[2] = UInt8(rgb.2)
+        }
+    }
+    let path = wardrobe.appendingPathComponent("\(name)-clothes-glove-gold.png")
+    try gloves.representation(using:.png,properties:[:])!.write(to:path)
+}
+
+private func generateCollectionLooks() throws {
     let wardrobe = root.appendingPathComponent("Assets/Wardrobe")
     let effects = wardrobe.appendingPathComponent("Looks")
     try FileManager.default.createDirectory(at:effects, withIntermediateDirectories:true)
-    let looks = try KanyeLook.load(from:wardrobe.appendingPathComponent("kanye-looks.json"))
+    let looks = try WardrobeCollection.load(from: wardrobe).flatMap(\.looks)
     precondition(Set(looks.map(\.id)).count == looks.count)
     for name in ["cat", "cat-blink", "cat-entry"] {
         let entry = name == "cat-entry", cells = entry ? 4 : 1
         let base = try load("Assets/\(name).png"), suit = try load("Assets/Wardrobe/\(name)-suit-navy.png")
+        try generateGoldGloves(name, wardrobe:wardrobe)
         for look in looks where look.id != "dropout-polo" {
             let layer = renderBody(look, base:base, suit:suit, entry:entry)
             try layer.representation(using:.png, properties:[:])!.write(to:wardrobe.appendingPathComponent("\(name)-clothes-\(look.id).png"))
@@ -134,6 +190,8 @@ private func generateKanyeLooks() throws {
                 for i in 0..<cells {
                     let canvas = Canvas(image:sheet, offset:180*i), cell: Int? = entry ? i : nil
                     switch (effect,look.id) {
+                    case ("eyes","wk-afterhours"): canvas.drawAmberLenses(cell:cell)
+                    case ("lights","wk-superbowl"): canvas.rubyGlints(cell:cell,phase:phase)
                     case ("eyes",_): canvas.drawLookEyewear(look.id,cell:cell,phase:phase)
                     case ("lights","ye-glow"): canvas.drawRestingLights(cell:cell,phase:phase)
                     case ("lights","ye-808s"): canvas.heart(cell:cell,phase:phase)
@@ -152,6 +210,6 @@ private func generateKanyeLooks() throws {
 struct WardrobeGenerator {
     static func main() throws {
         for name in ["cat", "cat-blink", "cat-entry"] { try generateTailoring(for: name) }
-        try generateKanyeLooks()
+        try generateCollectionLooks()
     }
 }
