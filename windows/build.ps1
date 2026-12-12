@@ -2,7 +2,7 @@
 
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
-$requiredAssets = @("cat.png", "cat-blink.png", "cat-entry.png", "AppIcon.icns", "pixel-zh-hans.ttf", "tie-status.png")
+$requiredAssets = @("cat.png", "cat-blink.png", "cat-entry.png", "AppIcon.icns", "pixel-zh-hans.ttf", "tie-status.png", "Interactions.json", "Wardrobe/collections.json")
 $missingAssets = @(
     foreach ($name in $requiredAssets) {
         $path = Join-Path "Assets" $name
@@ -74,7 +74,8 @@ with tempfile.TemporaryDirectory(prefix="yecatz-package-check-") as temporary:
     resources = app / "_internal"
     required = [resources / "persona.md", resources / "install-update.ps1", resources / "croc.exe",
                 resources / "Assets/cat.png", resources / "Assets/cat-blink.png",
-                resources / "Assets/cat-entry.png", resources / "Assets/pixel-zh-hans.ttf"]
+                resources / "Assets/cat-entry.png", resources / "Assets/pixel-zh-hans.ttf",
+                resources / "Assets/Interactions.json", resources / "Assets/Wardrobe/collections.json"]
     required += [resources / "Assets/Weather" / ("backdrop-" + kind + ".png")
                  for kind in ("sun", "moon", "cloud", "rain", "snow", "fog", "storm")]
     required += [resources / "Assets/Weather" / (sprite + "-pin-" + kind + ".png")

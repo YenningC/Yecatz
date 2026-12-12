@@ -1,6 +1,6 @@
 # 开发与构建
 
-用户操作见 [README](../README.md)，验证命令见 [测试文档](testing.md)。以下命令从仓库根目录执行，版本示例统一使用 **1.0.3**。
+用户操作见 [README](../README.md)，验证命令见 [测试文档](testing.md)。以下命令从仓库根目录执行，版本示例统一使用 **1.0.4**。
 
 ## 目录
 
@@ -37,7 +37,7 @@ xcrun swiftc -O -parse-as-library macos/WardrobeCollection.swift tools/generate_
 需要 macOS 14+、Xcode 或 Command Line Tools、Python 3。构建使用本机 CPU 架构，不进行跨架构编译：
 
 ```bash
-./build.sh 1.0.3_M
+./build.sh 1.0.4_M
 open Yecatz.app
 ```
 
@@ -59,7 +59,7 @@ Intel Mac 需要在相应架构环境构建，并使用 `Yecatz-macOS-x64.zip`�
 需要 64 位 Windows、Python 3.12；用 PowerShell 执行：
 
 ```powershell
-.\windows\build.ps1 -Version 1.0.3_W
+.\windows\build.ps1 -Version 1.0.4_W
 ```
 
 脚本创建 `.venv-win`，安装固定构建依赖，准备 croc，使用 PyInstaller 生成完整运行目录，再输出：
@@ -89,10 +89,10 @@ Windows 对应 `--platform windows --arch x64` 和 `croc.exe`。构建也可通�
 
 ## 版本与发布约定
 
-| 平台 | 1.0.3 标签 | 资源名 |
+| 平台 | 1.0.4 标签 | 资源名 |
 | --- | --- | --- |
-| macOS | `1.0.3_M` | `Yecatz-macOS-arm64.zip`；如提供 Intel 版则为 `Yecatz-macOS-x64.zip` |
-| Windows | `1.0.3_W` | `Yecatz-Windows-x64.zip` |
+| macOS | `1.0.4_M` | `Yecatz-macOS-arm64.zip`；如提供 Intel 版则为 `Yecatz-macOS-x64.zip` |
+| Windows | `1.0.4_W` | `Yecatz-Windows-x64.zip` |
 
 构建参数、程序内版本和 Release 标签必须一致。Mac 参数写入应用的版本字段，Windows 参数写入 `update-version.json`。更新器仅处理包含适用安装包的正式 Release，忽略草稿、预发布和其他平台标签。
 

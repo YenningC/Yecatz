@@ -1,0 +1,7 @@
+[
+  {"id":"night-trench","label":"雨巷 · 驼色风衣","fabric":"bd946a","pants":"383640","shoes":"593a32","frames":0,"effects":[],"cuffBands":["5a4037","cda578","cda578","5a4037","f0dfcd"]},
+  {"id":"night-varsity","label":"末班车 · 棒球夹克","fabric":"23534d","pants":"384556","shoes":"e2d7bf","frames":0,"effects":[],"sleeves":"dfcfac","cuffBands":["173c38","f5e6c6","173c38","e7ac58","173c38"]},
+  {"id":"night-knit","label":"初雪 · 北欧针织衫","fabric":"933c49","pants":"aa8972","shoes":"5b3c36","frames":0,"effects":[],"cuffBands":["642835","e5b88b","b55657","933c49","642835"]},
+  {"id":"night-flight","label":"夜航 · 飞行夹克","fabric":"684337","pants":"44576b","shoes":"824e35","frames":0,"effects":[],"cuffBands":["36282b","c6996f","ffefcb","ead2a8","36282b"]},
+  {"id":"night-velvet","label":"蓝调 · 丝绒礼服","fabric":"354e7f","pants":"282d42","shoes":"242333","frames":0,"effects":[],"cuffBands":["1b223b","1b223b","697ba3","f3e9db","f3e9db"]}
+]

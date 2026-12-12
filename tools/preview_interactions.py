@@ -1,6 +1,7 @@
 """Render actual AppKit interaction code at 10 fps for visual review (macOS)."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -22,6 +23,7 @@ private func render(_ action: Interaction, _ frame: Int) -> CGImage {
     NSGraphicsContext.restoreGraphicsState()
     return rep.cgImage!
 }
+assert(Set(InteractionArt.sprites.keys) == ["paw", "palm", "rose", "cup", "steam", "note", "heart", "bubble", "star", "pop", "tear"])
 for (name, action) in actions {
     assert(NSBitmapImageRep(cgImage:render(action,0)).representation(using:.png,properties:[:]) == NSBitmapImageRep(cgImage:render(action,action.frameCount-1)).representation(using:.png,properties:[:]), "Animation must finish in its starting pose")
     let url = root.appendingPathComponent("previews/interaction-\(name).gif")
@@ -56,14 +58,18 @@ for frame in 0..<44 {
 assert(CGImageDestinationFinalize(trash))
 
 let trioURL = root.appendingPathComponent("previews/interactions.gif")
-let trio = CGImageDestinationCreateWithURL(trioURL as CFURL, UTType.gif.identifier as CFString, 38, nil)!
+private let groups: [[Interaction]] = [[.wave, .flower, .hug], [.coffee, .tidy, .note]]
+let groupFrames = 34
+let totalFrames = groupFrames * groups.count
+let trio = CGImageDestinationCreateWithURL(trioURL as CFURL, UTType.gif.identifier as CFString, totalFrames, nil)!
 CGImageDestinationSetProperties(trio,[kCGImagePropertyGIFDictionary:[kCGImagePropertyGIFLoopCount:0]] as CFDictionary)
-for frame in 0..<38 {
+for frame in 0..<totalFrames {
     let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:660,pixelsHigh:265,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
     let ctx=NSGraphicsContext(bitmapImageRep:rep)!.cgContext
     ctx.interpolationQuality = .none
-    for (index,action) in [Interaction.wave,.flower,.hug].enumerated() {
-        ctx.draw(render(action,min(frame,action.frameCount-1)),in:CGRect(x:index*220,y:0,width:220,height:265))
+    for (index, action) in groups[frame / groupFrames].enumerated() {
+        let step = min(frame % groupFrames, action.frameCount - 1)
+        ctx.draw(render(action, step), in: CGRect(x: index * 220, y: 0, width: 220, height: 265))
     }
     CGImageDestinationAddImage(trio,rep.cgImage!,[kCGImagePropertyGIFDictionary:[kCGImagePropertyGIFDelayTime:0.1]] as CFDictionary)
 }
@@ -77,8 +83,10 @@ if __name__ == "__main__":
         path = Path(directory)
         swift = path / "main.swift"
         swift.write_text(source + HARNESS)
+        shutil.copyfile(ROOT / "Assets/Interactions.json", path / "Interactions.json")
         command = ["xcrun", "swiftc"]
         if os.environ.get("SDKROOT"):
             command += ["-sdk", os.environ["SDKROOT"]]
-        subprocess.run(command + [str(swift), str(ROOT / "macos/DailyWeather.swift"), str(ROOT / "macos/Weather.swift"), "-o", str(path / "preview")], check=True)
+        sources = [ROOT / "macos" / name for name in ("DailyWeather.swift", "Weather.swift", "WardrobeCollection.swift")]
+        subprocess.run(command + [str(swift), *map(str, sources), "-o", str(path / "preview")], check=True)
         subprocess.run([str(path / "preview")], cwd=ROOT, check=True)

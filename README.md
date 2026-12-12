@@ -8,7 +8,7 @@
 
 [下载程序](https://github.com/YenningC/Yecatz/releases) · [Windows 说明](windows/README.md) · [从源码构建](docs/development.md) · [测试与验收](docs/testing.md)
 
-本文对应 **1.0.3**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
+本文对应 **1.0.4**。已发布的平台、安装包和验证情况以具体 Release 说明为准。
 
 ## 下载与启动
 
@@ -16,8 +16,8 @@
 
 | 系统 | 安装包 | 打开方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.3_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
-| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.3_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
+| Apple 芯片 Mac，macOS 14+ | [下载 Mac 版](https://github.com/YenningC/Yecatz/releases/download/1.0.4_M/Yecatz-macOS-arm64.zip) | 解压，将 `Yecatz.app` 放到准备长期使用的可写目录，再打开 |
+| 64 位 Windows | [下载 Windows 版](https://github.com/YenningC/Yecatz/releases/download/1.0.4_W/Yecatz-Windows-x64.zip) | 解压整个 `Yecatz` 文件夹，运行其中的 `Yecatz.exe`；保留旁边的 `_internal` |
 
 macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口。Mac 应用目前未经过 Apple 公证；首次打开若被系统拦截，确认下载来源后，可到「系统设置 → 隐私与安全性」选择「仍要打开」。Intel Mac 只有在 Release 提供 `Yecatz-macOS-x64.zip` 时才有对应安装包。
 
@@ -36,11 +36,25 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 | 眼镜按钮 | 切换阅读文件模式 |
 | 普通模式拖入文件 | 将文件放进系统废纸篓或回收站，并播放处理文件动画 |
 
-启动时侧身走入再转向屏幕，待机时呼吸、眨眼。互动按约 10 帧/秒播放，保留伸手、停顿与收回；macOS 上按住 Option 单击可触发暴走动作。
+启动时侧身走入再转向屏幕，待机时呼吸、眨眼。互动以每秒 10 帧播放。挥手和送花会停一拍，喝咖啡时杯口会冒热气，双击时爱心和泡泡从身侧飘起。macOS 上按住 Option 单击可触发暴走动作。
 
 <img src="docs/media/interactions.gif" alt="Yecatz 互动动画演示" width="660">
 
 ## 衣橱
+
+### 夜行系列 · 5 套
+
+打开「衣橱 → 夜行系列」就能换上整套造型。选「恢复日常穿搭」可以穿回原先搭好的单品。[查看五套穿搭的互动动画](docs/media/night-demo.gif)
+
+<img src="docs/media/night-collection.png" alt="从左到右依次为雨巷、末班车、初雪、夜航和蓝调" width="850">
+
+- **雨巷**。驼色风衣系上黄铜扣腰带，翻领间露出酒红领带。
+- **末班车**。墨绿棒球夹克配奶油色皮袖，胸口绣了一枚 Y。
+- **初雪**。莓红针织衫绕肩织了一圈雪花，搭配浅褐长裤。
+- **夜航**。棕皮飞行夹克配羊羔绒翻领、橙色拉链和靛蓝牛仔裤。
+- **蓝调**。深蓝丝绒礼服配缎面驳领、黑领结和一朵红玫瑰。
+
+### 日常单品
 
 「衣橱 → 上装」可以单独选择外套。Dropout 粉色 Polo 搭焦糖色双肩包，灵感来自 Kanye West 早期的学院造型。Tyler 红皮衣以《搏击俱乐部》为灵感，宽翻领下露出复古花衬衫。歌剧披风在侧身走动时扬起酒红色内衬，白金仪仗礼服用三道金绳装饰前襟，银翼赛车夹克则在钴蓝拼接上压了一条银色反光边。
 
@@ -48,7 +62,7 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 
 西装和领带支持换色。服饰包括礼服、燕尾服、双排扣西装、马甲，以及围巾、领结、口袋巾、手套、口罩和镶钻面罩。颈饰一次佩戴一种，领结遮住原领带；镶钻面罩沿原本头部轮廓覆盖，并带有闪光。
 
-<img src="docs/media/tailoring-collection.png" alt="双排扣西装、马甲、炭灰围巾和象牙白领结" width="660">
+<img src="docs/media/tailoring-collection.png" alt="双排扣西装、马甲、象牙白领结与三色围巾" width="660">
 
 聊天里藏着一个不会出现在衣橱中的穿搭彩蛋，触发后保留，直到主动换装。Yecatz 的音乐兴趣仍然保留；当前版本不播放、控制或监听音乐。
 
@@ -75,7 +89,7 @@ macOS 菜单栏的小领带、Windows 托盘图标和右键菜单是操作入口
 
 ### A$AP Rocky、The Weeknd 和 Prince
 
-1.0.3 新增了以下三个衣装系列。在「衣橱」中打开艺人名字，点选整套造型。三个系列都支持侧身入场、转向和眨眼，选「恢复日常穿搭」可以换回之前的搭配。
+在「衣橱」中打开艺人名字，点选整套造型。三个系列都支持侧身入场、转向和眨眼，选「恢复日常穿搭」可以换回之前的搭配。
 
 **A$AP Rocky · 6 套**。粉色卷发筒搭黑西装，耳尖从两边露出。其余造型从黑丹宁的白色车线到系在下巴的 Babushka 印花丝巾，还有鲑粉色 Loewe 西装、2021 Met Gala 的拼布披毯、2023 年叠穿水钻牛仔裤的格裙。[发卷造型参考](https://www.redcarpet-fashionawards.com/2026/07/21/aap-rocky-turns-fenty-skin-launch-into-a-fashion-moment/) · [Rocky 自述穿搭](https://www.vogue.com/slideshow/life-in-looks-asap-rocky) · [2023 Met Gala 造型](https://www.vogue.com/article/rihanna-asap-rocky-met-gala-2023)
 

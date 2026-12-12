@@ -57,6 +57,8 @@ private func renderBody(_ look: WardrobeLook, base: NSBitmapImageRep, suit: NSBi
         let c = entry ? (i < 3 ? 74 : 80) : 90
         let canvas = Canvas(image: details, offset: 180*i)
         switch look.id {
+        case "night-trench", "night-varsity", "night-knit", "night-flight", "night-velvet":
+            NightOutfit(canvas: canvas, center: c, cell: cell).draw(look)
         case "ye-stronger", "ye-glow", "ye-donda":
             canvas.drawLightLook(look.id, center:c, side:side, cell:cell)
         case "ye-808s", "ye-pastelle", "ye-runaway", "ye-coachella":
@@ -84,11 +86,11 @@ private func renderBody(_ look: WardrobeLook, base: NSBitmapImageRep, suit: NSBi
         }
     }
     let layer = bitmap(base.pixelsWide, base.pixelsHigh)
-    dyeJacket(layer, from:base, mask:suit, entry:entry, color:rgb(look.fabric))
+    dyeJacket(layer, from:base, mask:suit, entry:entry, color:rgb(look.sleeves ?? look.fabric))
     tintLowerBody(layer, base:base, entry:entry, look:look)
     for y in 0..<base.pixelsHigh {
         let sy = y*220/base.pixelsHigh
-        let longHem = (look.id == "ye-yeezus" || look.id == "ye-throne") && ((entry ? 170 : 175)...188).contains(sy)
+        let longHem = ["ye-yeezus", "ye-throne", "night-trench"].contains(look.id) && ((entry ? 170 : 175)...188).contains(sy)
         // An alpha value of 254 marks a tailored edge that extends past the base sprite.
         for x in 0..<base.pixelsWide {
             let sx = x*details.pixelsWide/base.pixelsWide

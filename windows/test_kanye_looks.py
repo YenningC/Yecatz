@@ -35,6 +35,8 @@ class KanyeLooksTests(unittest.TestCase):
                          {"rocky-babushka", "rocky-quilt", "rocky-kilt", "rocky-pink", "rocky-denim", "rocky-rollers"})
         self.assertEqual(len(yecatz.COLLECTIONS["The Weeknd 系列"]), 16)
         self.assertEqual(len(yecatz.COLLECTIONS["Prince 系列"]), 7)
+        self.assertEqual({look["id"] for look in yecatz.COLLECTIONS["夜行系列"]},
+                         {"night-trench", "night-varsity", "night-knit", "night-flight", "night-velvet"})
         all_ids = [look["id"] for looks in yecatz.COLLECTIONS.values() for look in looks]
         self.assertEqual(len(set(all_ids)), len(all_ids))
         for key in yecatz.LOOKS:
@@ -57,6 +59,23 @@ class KanyeLooksTests(unittest.TestCase):
         pet.set_wardrobe("neck", "bow-ivory")
         self.assertIsNone(pet.series)
         self.assertEqual(pet.wardrobe_value("neck"), "bow-ivory")
+
+    def test_night_collection_dresses_each_pose_without_covering_the_face(self):
+        def poses():
+            cat, blink, entry, _ = self.pet.current_look_frames()
+            yield cat.scaled(180, 220).toImage()
+            yield blink.scaled(180, 220).toImage()
+            walk = entry.scaled(720, 220).toImage()
+            for cell in range(4):
+                yield walk.copy(cell * 180, 0, 180, 220)
+
+        original = list(poses())
+        for look in yecatz.COLLECTIONS["夜行系列"]:
+            self.pet.set_wardrobe("series", look["id"])
+            for pose, image in enumerate(poses()):
+                with self.subTest(look=look["id"], pose=pose):
+                    self.assertEqual(image.copy(0, 0, 180, 105), original[pose].copy(0, 0, 180, 105))
+                    self.assertNotEqual(image.copy(0, 118, 180, 50), original[pose].copy(0, 118, 180, 50))
 
     def test_switch_between_collections_then_restore_daily_outfit(self):
         pet = self.pet

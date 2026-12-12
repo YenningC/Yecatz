@@ -4,6 +4,9 @@ struct WardrobeLook: Decodable {
     let id: String
     let label: String
     let fabric: String
+    let sleeves: String?
+    // Two-pixel bands in order from the sleeve toward the paw, shared by all poses.
+    let cuffBands: [String]?
     let pants: String?
     let shoes: String?
     let gloves: String?

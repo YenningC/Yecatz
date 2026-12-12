@@ -13,7 +13,7 @@ if [[ "$#" -gt 1 ]] || [[ -n "$release_tag" && ! "$release_tag" =~ ^[0-9]+\.[0-9
     exit 2
 fi
 
-required_assets=(cat.png cat-blink.png cat-entry.png AppIcon.icns pixel-zh-hans.ttf tie-status.png)
+required_assets=(cat.png cat-blink.png cat-entry.png AppIcon.icns pixel-zh-hans.ttf tie-status.png Interactions.json Wardrobe/collections.json)
 missing_assets=()
 for asset in "${required_assets[@]}"; do
     if [[ ! -f "Assets/$asset" || ! -s "Assets/$asset" ]]; then

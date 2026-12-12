@@ -1,5 +1,5 @@
 // Native, deterministic additions to Yecatz's existing pixel clothing system.
-// Run from the repository root. Existing sprites and outfits are never modified.
+// Run from the repository root. Regenerates the clothing layers from the base sprites.
 import AppKit
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -62,40 +62,159 @@ struct Canvas {
     }
     func scarf(_ yarn: (String, String, String, String, String), center: Int, cell: Int?) {
         let (edge, shade, wool, ridge, stripe) = yarn
-        // The side sprites show the near shoulder behind the tie. Foreshorten the
-        // far lapel and carry the back of the loop around that visible shoulder.
-        func fabric(_ color: String, _ points: [(Int, Int)]) {
+        let walking = cell == 0 || cell == 1
+        // The ends swing independently of the loop, tucked inside the moving arm.
+        func fabric(_ color: String, _ points: [(Int, Int)], trail: Bool = false) {
             poly(color, points.map { x, y in
                 let scale: Double
                 switch cell {
-                case 0?, 1?, 2?: scale = x < 0 ? 0.65 : 1.04
-                case 3?: scale = x < 0 ? 0.78 : 0.96
+                case 0?, 1?, 2?: scale = x < 0 ? 0.44 : 1.04
+                case 3?: scale = x < 0 ? 0.70 : 0.96
                 default: scale = 1
                 }
-                return (center + Int((Double(x) * scale).rounded()), y)
+                let loose = trail ? max(0, y - 128) : 0
+                let sway = cell == 0 ? loose / 5 : (cell == 1 ? loose / 9 : 0)
+                return (center + Int((Double(x) * scale).rounded()) + sway, y - (walking ? loose / 7 : 0))
             })
         }
-        // The short back end peeks out beside the longer folded blade.
-        fabric(edge, [(-14,122),(-7,123),(-5,130),(-3,138),(-10,141),(-14,131)])
-        fabric(shade,[(-12,125),(-8,125),(-7,131),(-5,137),(-9,139),(-12,131)])
-        // The upper edge follows the chin, with the lowest fold by the knot.
-        fabric(edge, [(-23,113),(-17,114),(-7,117),(3,118),(15,115),(22,112),
-                      (24,114),(23,120),(18,124),(4,128),(-8,130),(-19,126),(-24,120)])
-        fabric(wool, [(-22,115),(-16,116),(-6,119),(3,120),(16,117),(22,114),
-                      (21,119),(16,122),(3,126),(-8,128),(-18,124),(-22,119)])
-        fabric(shade,[(-21,119),(-9,123),(-4,126),(-9,128),(-18,124)])
-        fabric(ridge,[(1,121),(13,118),(21,115),(18,118),(11,121),(0,124),(-5,124)])
-        // The longer end rests diagonally along the left lapel.
-        fabric(edge, [(-11,124),(-3,126),(-5,133),(-8,139),(-12,151),(-23,147),(-19,137)])
-        fabric(wool, [(-11,126),(-5,127),(-7,133),(-10,139),(-13,149),(-21,146),(-17,136)])
-        fabric(shade,[(-7,128),(-5,127),(-7,134),(-10,140),(-13,149),(-15,148),(-12,138)])
-        fabric(stripe,[(-19,142),(-12,144),(-13,146),(-20,144)])
-        // A single fold in the knot shows which length passes over the other.
-        fabric(edge, [(-16,120),(-10,118),(-4,121),(-3,125),(-8,131),(-14,130),(-17,125)])
-        fabric(wool, [(-15,121),(-10,120),(-5,122),(-5,125),(-9,129),(-13,128),(-15,125)])
-        fabric(ridge,[(-14,122),(-10,121),(-7,122),(-11,123),(-14,125)])
-        fabric(shade,[(-6,123),(-5,125),(-9,129),(-12,128)])
+        // Wrap the shoulders in a broad roll, with a ridge catching the light.
+        fabric(edge, [(-25,113),(-19,113),(-6,117),(4,117),(16,114),(23,112),
+                      (25,114),(24,120),(19,125),(3,131),(-9,132),(-20,127),(-25,122)])
+        fabric(shade,[(-23,115),(-11,118),(3,119),(22,114),(22,120),(17,124),
+                      (4,129),(-8,130),(-18,126),(-23,121)])
+        fabric(wool, [(-23,115),(-8,118),(2,119),(23,114),(20,120),(11,124),
+                      (0,127),(-7,127),(-18,123),(-23,120)])
+        fabric(ridge,[(-22,116),(-10,119),(-13,121),(-20,119)])
+        fabric(ridge,[(-3,121),(11,118),(22,115),(19,118),(12,120),(0,124),(-5,124)])
+        fabric(edge, [(-9,126),(-2,125),(3,144),(-6,147),(-12,134)], trail:true)
+        fabric(shade,[(-8,128),(-4,127),(1,143),(-5,145),(-10,134)], trail:true)
+        fabric(wool, [(-8,138),(-1,137),(0,140),(-7,141)], trail:true)
+        // Bound edge, two woven stripes and short tassels on the front blade.
+        fabric(edge, [(-14,125),(-3,126),(-5,135),(-8,143),(-10,154),(-23,151),(-20,139)], trail:true)
+        fabric(wool, [(-13,127),(-5,128),(-7,135),(-10,143),(-12,152),(-21,149),(-18,139)], trail:true)
+        fabric(shade,[(-7,129),(-5,128),(-7,135),(-10,143),(-12,152),(-15,151),(-13,143)], trail:true)
+        fabric(ridge,[(-14,131),(-11,130),(-14,138),(-18,143),(-17,138)], trail:true)
+        fabric(stripe,[(-19,143),(-10,145),(-11,147),(-20,145)], trail:true)
+        fabric(shade,[(-20,147),(-11,149),(-12,150),(-21,148)], trail:true)
+        for (x,y) in [(-21,149),(-17,150),(-13,151)] {
+            fabric(shade,[(x,y),(x+2,y),(x+1,y+5),(x-1,y+4)],trail:true)
+        }
+        // The folded knot binds the two lengths together just below the chin.
+        fabric(edge, [(-17,120),(-11,118),(-4,120),(-2,125),(-8,133),(-15,131),(-18,125)])
+        fabric(shade,[(-16,121),(-11,120),(-5,122),(-4,125),(-9,131),(-14,129),(-16,125)])
+        fabric(wool, [(-16,121),(-11,120),(-5,122),(-9,125),(-13,129),(-16,125)])
+        fabric(ridge,[(-15,122),(-10,121),(-7,122),(-11,123),(-15,126)])
     }
+
+    // The narrow side poses show only the front edge of the far lapel.
+    // The same projection keeps the shirt, waistcoat and fastenings aligned.
+    func tailoredFront(_ kind: String, center c: Int, cell: Int?) {
+        let side = cell.map { $0 < 3 } ?? false
+        let far, near: Double
+        let hem: Int
+        switch cell {
+        case 0?, 1?, 2?:
+            far = kind == "bow-ivory" ? 0.60 : 0.38
+            near = 0.87
+            hem = cell == 2 ? 171 : 168
+        case 3?:
+            far = 0.68
+            near = 0.96
+            hem = 171
+        default:
+            far = 1
+            near = 1
+            hem = 177
+        }
+        func front(_ x: Int) -> Int {
+            c + Int((Double(x) * (x < 0 ? far : near)).rounded())
+        }
+        func panel(_ color: String, _ points: [(Int,Int)]) {
+            poly(color, points.map { (front($0.0), $0.1) })
+        }
+        switch kind {
+        case "double-breasted":
+            // A single overlapping panel conceals the original button row.
+            panel("24232b",[(-12,146),(0,151),(12,145),(10,hem-3),(0,hem),(-10,hem-3)])
+            panel("34333d",[(-10,148),(0,151),(10,146),(8,hem-4),(0,hem-2),(-8,hem-4)])
+            panel("464551",[(-10,149),(-8,151),(-6,hem-5),(-8,hem-4)])
+            for direction in (side ? [1] : [-1, 1]) {
+                func lapel(_ color: String, _ points: [(Int,Int)]) {
+                    panel(color, points.map { (direction * $0.0,$0.1) })
+                }
+                lapel(ink, [(19,115),(27,116),(30,123),(26,125),(32,124),
+                            (28,134),(10,150),(-1,154),(9,136),(15,127)])
+                lapel("43434f",[(20,116),(25,117),(28,122),(20,126),(29,126),
+                                (26,133),(9,148),(3,151),(12,135),(17,125)])
+                lapel("626473",[(20,117),(25,118),(26,121),(19,124)])
+                lapel("575866",[(17,129),(28,126),(24,131),(13,139),(6,148),(11,137)])
+                lapel("848592",[(18,128),(28,126),(25,128),(17,130)])
+            }
+            let first = hem - (cell == nil ? 25 : 20)
+            let spacing = cell == nil ? 9 : 8
+            for row in 0..<3 {
+                let y = first + row * spacing
+                for direction in [-1,1] {
+                    let x = front(direction * (row == 0 ? 10 : 8))
+                    rect(ink,x-2,y-2,5,5)
+                    rect("996b40",x-1,y-1,3,3)
+                    rect("deb76d",x-1,y-1,3,2)
+                    pixel(x-1,y-1,"fff0bf")
+                }
+            }
+        case "waistcoat":
+            // A warm tweed waistcoat with a piped V and two angled welt pockets.
+            let bottom = cell == nil ? 174 : hem + 2
+            panel(ink,[(-20,126),(-10,135),(0,144),(10,135),(20,126),(17,bottom-9),
+                       (6,bottom),(0,bottom-5),(-6,bottom),(-17,bottom-9)])
+            for direction in [-1,1] {
+                func vest(_ color: String, _ points: [(Int,Int)]) {
+                    panel(color, points.map { (direction * $0.0, $0.1) })
+                }
+                vest(direction < 0 ? "806450" : "695043",
+                     [(1,147),(17,131),(15,bottom-10),(6,bottom-3),(1,bottom-7)])
+                vest("aa8562",[(1,147),(17,131),(16,135),(1,150)])
+                vest("4a3835",[(13,138),(17,133),(15,bottom-10),(12,bottom-8)])
+                vest("382d30",[(5,154),(14,151),(14,154),(5,157)])
+                vest("c19b74",[(5,154),(14,151),(14,152),(5,155)])
+            }
+            for y in [150,156,162] {
+                rect(ink,c-1,y-1,3,3)
+                rect("d2ae71",c-1,y-1,2,2)
+                pixel(c-1,y-1,"fff0c0")
+            }
+            // The chain starts at a button and rises to the right pocket.
+            for (x,y) in [(1,156),(2,157),(3,158),(4,159),(5,159),(6,159),
+                          (7,159),(8,158),(9,157),(10,156),(11,155),(12,154)] {
+                pixel(front(x),y+1,"49352d")
+                pixel(front(x),y,x.isMultiple(of: 3) ? "fff0ba" : "dda95a")
+            }
+        case "bow-ivory":
+            // A pleated bib and onyx studs replace the stripes of the long tie.
+            let collar = side ? 7 : 8
+            poly(ink,[(c-collar,118),(c+collar,118),(c+collar,140),(c,152),(c-collar,141)])
+            poly("c8bbae",[(c-6,120),(c+6,120),(c+6,139),(c,148),(c-6,139)])
+            poly("f8eae1",[(c-5,122),(c+4,122),(c+4,140),(c,146),(c-5,139)])
+            rect("e1d1c7",c-3,130,1,11)
+            for y in [133,139] { rect("423941",c-1,y,2,2) }
+            for direction in [-1,1] {
+                func wing(_ color: String, _ points: [(Int,Int)]) {
+                    panel(color, points.map { (direction * $0.0,$0.1) })
+                }
+                wing(ink,[(2,121),(13,117),(16,118),(16,129),(14,132),(2,128)])
+                wing("b39b78",[(3,123),(12,119),(14,119),(14,129),(12,129),(3,127)])
+                wing("eedcbc",[(3,123),(13,119),(13,124),(7,124),(13,127),(13,129),(4,126)])
+                wing("fff8df",[(4,123),(13,119),(13,121),(8,123)])
+            }
+            let half = side ? 3 : 4
+            rect(ink,c-half,120,2*half,9)
+            rect("b59a77",c-half+1,121,2*half-2,7)
+            rect("ead8b8",c-half+1,121,2*half-3,5)
+            rect("fff6db",c-half+2,121,2*half-4,2)
+        default: preconditionFailure("Unknown tailoring variant")
+        }
+    }
+
     func draw(_ kind: String, center c: Int, cell: Int?) {
         if let yarn = scarfYarns[kind] {
             scarf(yarn, center: c, cell: cell)
@@ -103,52 +222,6 @@ struct Canvas {
         }
         let side = cell.map { $0 < 3 } ?? false
         switch kind {
-        case "double-breasted":
-            // Retain the jacket hem and pockets, replacing only its original button placket.
-            rect("343138",c-2,150,9,26)
-            // A restrained overlapping front and two rows of brushed brass buttons.
-            let buttonLeft = c - (side ? 1 : 8), buttonRight = c + (side ? 8 : 8)
-            for y in [151,161,171] { for x in [buttonLeft,buttonRight] {
-                rect(ink,x-1,y-1,4,4); rect("a99975",x,y,2,2); pixel(x,y,"ded0ab")
-            } }
-            // Peaked lapels keep the original shoulder and sleeve silhouette intact.
-            if side {
-                poly(ink,[(c+20,118),(c+7,128),(c+16,129),(c-4,148),(c+23,134),(c+17,126),(c+24,124)])
-                poly("5b5e66",[(c+20,120),(c+11,127),(c+19,128),(c+1,144),(c+20,134),(c+14,126),(c+22,123)])
-            } else {
-                for direction in [-1,1] {
-                    let points = [(25,118),(14,127),(20,128),(0,147),(29,132),(23,125),(30,124)]
-                    poly(ink,points.map{(c+direction*$0.0,$0.1)})
-                    let inner = [(24,120),(17,126),(23,128),(5,142),(26,132),(20,125),(27,123)]
-                    poly("5b5e66",inner.map{(c+direction*$0.0,$0.1)})
-                }
-            }
-        case "waistcoat":
-            // The waistcoat sits inside the jacket; hands, sleeves and shoulders stay original.
-            let width = side ? 11 : 17
-            poly(ink,[(c-width,128),(c-7,135),(c,145),(c+7,135),(c+width,128),
-                      (c+width-2,163),(c+5,171),(c,167),(c-5,171),(c-width+2,163)])
-            poly("5a514a",[(c-width+2,132),(c-8,138),(c,149),(c+8,138),(c+width-2,132),
-                           (c+width-4,161),(c+5,167),(c,164),(c-5,167),(c-width+4,161)])
-            poly("74685b",[(c-width+3,134),(c-8,139),(c-1,149),(c-1,163),(c-5,167),(c-width+4,160)])
-            for y in [151,157,163] { rect(ink,c-1,y-1,3,3); pixel(c,y,"c5ba9c") }
-            // Small watch chain, drawn as connected pixels rather than floating decoration.
-            if !side {
-                for (x,y) in [(2,154),(3,155),(4,156),(5,157),(6,158),(7,158),(8,157),(9,156),(10,155)] {
-                    pixel(c+x,y,"bba16c")
-                }
-            }
-        case "bow-ivory":
-            // Replace only the narrow original tie with a shirt placket.
-            poly(ink,[(c-7,116),(c+7,116),(c+7,141),(c,153),(c-7,141)])
-            poly("f1e6de",[(c-5,118),(c+5,118),(c+5,139),(c,147),(c-5,139)])
-            let reach = side ? 11 : 14
-            poly(ink,[(c-reach,118),(c-3,122),(c+3,122),(c+reach,118),
-                      (c+reach,130),(c+3,127),(c-3,127),(c-reach,130)])
-            poly("c8bba5",[(c-reach+2,120),(c-3,123),(c-3,126),(c-reach+2,128)])
-            poly("e8ddc8",[(c+reach-2,120),(c+3,123),(c+3,126),(c+reach-2,128)])
-            rect("f7edda",c-2,122,4,5); rect("a59883",c-2,126,4,1)
-            pixel(c-reach+3,121,"f7edda"); pixel(c+reach-3,121,"fff7e7")
         case "dropout-polo":
             polo(center: c, side: side, cell: cell)
         case "tyler-jacket":
@@ -159,7 +232,8 @@ struct Canvas {
             paradeJacket(center: c, side: side, cell: cell)
         case "silver-racer":
             racingJacket(center: c, side: side, cell: cell)
-        default: preconditionFailure("Unknown tailoring variant")
+        default:
+            tailoredFront(kind, center: c, cell: cell)
         }
     }
 }

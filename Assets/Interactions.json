@@ -1,0 +1,165 @@
+{
+  "paw": {
+    "rows": [
+      "...######...",
+      "..#oooooo#..",
+      ".#osoooooo#.",
+      ".#sosooooo#.",
+      "#sosooooooo#",
+      "#soosooosoo#",
+      ".#sosooosoo#",
+      ".#sssoooso#.",
+      "..########.."
+    ]
+  },
+  "palm": {
+    "rows": [
+      "...######...",
+      "..#sooooo#..",
+      ".#sooooooo#.",
+      "#soosppsooo#",
+      "#sosppppsoo#",
+      "#sosppppsoo#",
+      "#soossssooo#",
+      "#oppooppopp#",
+      "#oppooppopp#",
+      ".#oo#oo#oo#.",
+      "..##.##.##.."
+    ]
+  },
+  "rose": {
+    "colors": {"k":"#561d30","r":"#a02441","c":"#de304c","p":"#ff6570","h":"#ffb394","d":"#1e4236","g":"#3b8050","l":"#96bc61"},
+    "rows": [
+      "....kkkkk..........",
+      "..kkpcccrkk........",
+      ".kprrkkpccrk.......",
+      ".khckpcrkcrk.......",
+      "kcpckrrkcccck......",
+      "kcpccrrccpcrk......",
+      ".krrcccppcrk.......",
+      "..krccccrrk........",
+      "...kkrrrkdd........",
+      "....dkkdgdd........",
+      ".......ddgd........",
+      "........dgdd...ddd.",
+      "....ddd..dgd.ddlgd.",
+      "....dlgdddggdglggd.",
+      ".....dlgggdggggdd..",
+      "......ddddddgdd....",
+      "...........dgd.....",
+      "............dgd....",
+      "............dgd....",
+      ".............dgd...",
+      ".............dgd...",
+      "..............dg...",
+      "..............dg...",
+      "...............d..."
+    ]
+  },
+  "cup": {
+    "colors": {"k":"#362431","d":"#623725","c":"#aa6434","h":"#ffe7ad","i":"#fff7dc","m":"#e2ceb6","s":"#ac8a7d","b":"#a3463e","r":"#d96d4a"},
+    "rows": [
+      "..kkkkkkkkkkk......",
+      ".kimmmmmmmmmsk.....",
+      "kmdccchhcccddsk....",
+      "ksddddccddddssk....",
+      "kimmmmmmmmmmimkkkk.",
+      "kiiiiiiiiiiimskmmmk",
+      "kiiiiiiiiiimmsk..ik",
+      ".kiiibrbiimmsk...mk",
+      ".kiibbrbiimmsk..imk",
+      ".kiibrbbiimmskkmsk.",
+      "..kiibbiimmsskssk..",
+      "..kmiimmmmssk.kk...",
+      "...kmmmmmssk.......",
+      "....kkkkkkk........"
+    ]
+  },
+  "steam": {
+    "colors": {"s":"#c0a89c","w":"#fff7e7"},
+    "rows": [
+      "..w..",
+      ".ws..",
+      ".w...",
+      "..ws.",
+      "...ws",
+      "..ws.",
+      "..w.."
+    ]
+  },
+  "note": {
+    "colors": {"k":"#543542","s":"#c09a65","b":"#f2cf8a","p":"#ffe9ae","h":"#fff6cf","r":"#b94949","a":"#ec7864","i":"#985e49"},
+    "rows": [
+      "kkkkkkkkkkkkkkk....",
+      "khhhhhhhhhhhhhkk...",
+      "khppppppppppppkpk..",
+      "khppppppppppppkhpk.",
+      "khpprrprrpppppkkkkk",
+      "khpraarrarpppppssbk",
+      "khpraaaaarpppppppbk",
+      "khppraaarrpppppppbk",
+      "khppprrrpppppppppbk",
+      "khpppprppppppppppbk",
+      "khpppppppppppppppbk",
+      "khpiiiiiippiiiippbk",
+      "khpppppppppppppppbk",
+      "khpiiipiiiippppppbk",
+      "khpppppppppppppppbk",
+      "kbbbbbbbbbbbbbbbbsk",
+      "kkkkkkkkkkkkkkkkkkk"
+    ]
+  },
+  "heart": {
+    "colors": {"k":"#a43965","m":"#d74976","p":"#ff7e9e","h":"#ffe0d6"},
+    "rows": [
+      "..kk...kk..",
+      ".kppk.kppk.",
+      "khhppkppppk",
+      "khpppppppmk",
+      "kppppppppmk",
+      ".kppppppmk.",
+      "..kppppmk..",
+      "...kppmk...",
+      "....kmk....",
+      ".....k....."
+    ]
+  },
+  "bubble": {
+    "colors": {"p":"#df6a9f","l":"#f4acc2","h":"#fff7ec","c":"#a3d8e5"},
+    "rows": [
+      "..lllp..",
+      ".lhh..p.",
+      "lh.....p",
+      "lh.....p",
+      "l......p",
+      "l.....cp",
+      ".l...cp.",
+      "..lccp.."
+    ]
+  },
+  "star": {
+    "colors": {"g":"#df8f3a","y":"#ffda74","h":"#fff7d3"},
+    "rows": ["...g...","...y...","..yhy..","gyhhhyg","..yhy..","...y...","...g..."]
+  },
+  "pop": {
+    "colors": {"p":"#e35d94","l":"#ffaac8"},
+    "rows": ["...p...","...l...",".......","pl...lp",".......","...l...","...p..."]
+  },
+  "tear": {
+    "colors": {"d":"#215994","b":"#4ea8e5","c":"#83defb","w":"#ecfffd"},
+    "rows": [
+      "....d....",
+      "....d....",
+      "...dbd...",
+      "...dcd...",
+      "..dwcbd..",
+      ".dwwccbd.",
+      ".dwcccbd.",
+      "dwcccccbd",
+      "dccccccbd",
+      "dbccccbbd",
+      ".dbbbbcd.",
+      "..ddddd.."
+    ]
+  }
+}

@@ -57,7 +57,48 @@ private func drawPixels(_ rows: [String], x: CGFloat, y: CGFloat, unit: CGFloat,
     }
 }
 
-/// Composites complete articulated arms over the original head and suit.
+private func pixelColor(_ hex: String) -> NSColor? {
+    guard let rgb = UInt32(hex, radix: 16) else { return nil }
+    return NSColor(srgbRed: CGFloat(rgb >> 16 & 255) / 255,
+                   green: CGFloat(rgb >> 8 & 255) / 255,
+                   blue: CGFloat(rgb & 255) / 255, alpha: 1)
+}
+
+// Both desktop clients draw the same small sprites. Paws inherit the selected gloves.
+private struct InteractionArt {
+    let rows: [String]
+    let colors: [Character: NSColor]
+
+    static let sprites: [String: Self] = {
+        struct Pattern: Decodable {
+            let rows: [String]
+            let colors: [String: String]?
+        }
+        guard let url = Bundle.main.url(forResource: "Interactions", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let patterns = try? JSONDecoder().decode([String: Pattern].self, from: data) else { return [:] }
+        return patterns.mapValues { pattern in
+            var colors: [Character: NSColor] = [:]
+            for (key, value) in pattern.colors ?? [:] {
+                guard let code = key.first else { continue }
+                colors[code] = pixelColor(String(value.dropFirst()))
+            }
+            return Self(rows: pattern.rows, colors: colors)
+        }
+    }()
+
+    static func draw(_ name: String, x: CGFloat, y: CGFloat, unit: CGFloat,
+                     alpha: CGFloat = 1, tint: [Character: NSColor]? = nil) {
+        guard alpha > 0, let art = sprites[name] else { return }
+        NSGraphicsContext.saveGraphicsState()
+        let context = NSGraphicsContext.current?.cgContext
+        context?.setShouldAntialias(false)
+        context?.setAlpha(alpha)
+        drawPixels(art.rows, x: x, y: y, unit: unit, colors: tint ?? art.colors)
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
 private enum Wardrobe {
     static var reading = false
     static var weather: WeatherLook?
@@ -102,11 +143,7 @@ private enum Wardrobe {
     }
 
     static var coatFabric: NSColor? {
-        if let series, let rgb = UInt32(series.fabric, radix: 16) {
-            return NSColor(srgbRed: CGFloat(rgb >> 16 & 255) / 255,
-                           green: CGFloat(rgb >> 8 & 255) / 255,
-                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        }
+        if let series { return pixelColor(series.fabric) }
         switch coat {
         case "dropout-polo": return NSColor(srgbRed: 233/255, green: 144/255, blue: 165/255, alpha: 1)
         case "tyler-jacket": return NSColor(srgbRed: 148/255, green: 54/255, blue: 51/255, alpha: 1)
@@ -233,25 +270,14 @@ private struct PetPose {
         NSPoint(x: 96, y: 45)
     ]
     private static let seam = NSColor(srgbRed: 0.075, green: 0.064, blue: 0.075, alpha: 1)
-    private static var fabric: NSColor { Wardrobe.fabric }
+    private static var sleeveFabric: NSColor { Wardrobe.series?.sleeves.flatMap(pixelColor) ?? Wardrobe.fabric }
     private static var fabricLight: NSColor {
         Wardrobe.suit == "original" && Wardrobe.coatFabric == nil
             ? NSColor(srgbRed: 0.25, green: 0.235, blue: 0.25, alpha: 1)
-            : (Wardrobe.fabric.blended(withFraction: 0.2, of: .white) ?? Wardrobe.fabric)
+            : (sleeveFabric.blended(withFraction: 0.2, of: .white) ?? sleeveFabric)
     }
     private static let cuff = NSColor(srgbRed: 0.95, green: 0.89, blue: 0.86, alpha: 1)
 
-    private static let closedPaw = [
-        "..########..", "..#oooooo#..", ".#ooooooo#..",
-        ".#ooooooo##.", "#oooosoooo#.", "#ooosooosoo#",
-        "#ooosooosoo#", ".#ooosooo##.", "..########.."
-    ]
-    private static let openPaw = [
-        "...######...", "...#oooo#...", "..##oooo##..",
-        ".#oooooooo#.", "#ooospsoooo#", "#oospppsooo#",
-        "#oosooooos##", ".#ooosooos#.", ".#o#o#o#o#..",
-        "..#.#.#.#..."
-    ]
     private static var pawColors: [Character: NSColor] {
       if Wardrobe.gloves != "none" {
         if Wardrobe.gloves == "glove-gold" {
@@ -270,7 +296,7 @@ private struct PetPose {
         "#": NSColor(srgbRed: 0.20, green: 0.12, blue: 0.08, alpha: 1),
         "o": NSColor(srgbRed: 0.83, green: 0.55, blue: 0.31, alpha: 1),
         "s": NSColor(srgbRed: 0.66, green: 0.39, blue: 0.22, alpha: 1),
-        "p": NSColor(srgbRed: 0.93, green: 0.60, blue: 0.48, alpha: 1)
+        "p": NSColor(srgbRed: 1, green: 0.69, blue: 0.64, alpha: 1)
       ]
     }
 
@@ -304,7 +330,7 @@ private struct PetPose {
             }
             Self.seam.setFill()
             polygon(Self.jacketEdge.map(arm.screenPoint)).fill()
-            Self.fabric.setFill()
+            Wardrobe.fabric.setFill()
             polygon(Self.jacketEdge.map { arm.screenPoint(NSPoint(x: $0.x + 2, y: $0.y + 2)) }).fill()
             if arm.mirrored, Wardrobe.coat == "opera-cape" {
                 Self.operaDrape?.draw(in: Self.spriteRect, from: .zero, operation: .sourceOver, fraction: 1)
@@ -365,7 +391,7 @@ private struct PetPose {
             seam.setStroke()
             sleeve.lineWidth = 17
             sleeve.stroke()
-            fabric.setStroke()
+            sleeveFabric.setStroke()
             sleeve.lineWidth = 13
             sleeve.stroke()
 
@@ -377,8 +403,15 @@ private struct PetPose {
             fold.stroke()
 
             moveToWrist(angle: forearmAngle)
-            fill(NSRect(x: -8, y: -3, width: 16, height: 8), seam)
-            fill(NSRect(x: -6, y: -1, width: 12, height: 4), cuff)
+            if let bands = Wardrobe.series?.cuffBands, !bands.isEmpty {
+                fill(NSRect(x: -8, y: -3, width: 16, height: CGFloat(bands.count * 2 + 3)), seam)
+                for (index, hex) in bands.reversed().enumerated() {
+                    fill(NSRect(x: -6, y: CGFloat(index * 2 - 1), width: 12, height: 2), pixelColor(hex) ?? cuff)
+                }
+            } else {
+                fill(NSRect(x: -8, y: -3, width: 16, height: 8), seam)
+                fill(NSRect(x: -6, y: -1, width: 12, height: 4), cuff)
+            }
             NSGraphicsContext.restoreGraphicsState()
         }
 
@@ -387,9 +420,9 @@ private struct PetPose {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current?.cgContext.setShouldAntialias(false)
             moveToWrist(angle: forearmAngle + (open ? -9 : 0))
-            let rows = open ? openPaw : closedPaw
-            let unit: CGFloat = 1.35
-            drawPixels(rows, x: -8.1, y: -CGFloat(rows.count) * unit + 1, unit: unit, colors: pawColors)
+            let unit: CGFloat = open ? 1.55 : 1.35
+            InteractionArt.draw(open ? "palm" : "paw", x: -6 * unit, y: 1 - (open ? 11 : 9) * unit,
+                                unit: unit, tint: pawColors)
             if Wardrobe.series?.id == "ye-glow" {
                 let bright = (Wardrobe.lightPhase + (mirrored ? 2 : 0)) % 4
                 for i in 0..<3 {
@@ -503,13 +536,19 @@ fileprivate enum Interaction {
         let time = CGFloat(frame) * 0.1
         switch self {
         case .wave:
-            let lift = envelope(time, rise: 0.6, hold: 1.6, end: 2.3)
-            let gesture = time >= 0.6 && time <= 1.4 ? sin((time - 0.6) / 0.8 * .pi * 2) * 8 : 0
-            PetPose(cat: cat, leftAngle: -132 * lift + gesture, rightAngle: 0).draw(openLeftPaw: true)
+            let lift = envelope(time, rise: 0.5, hold: 1.8, end: 2.3)
+            let sweep = smooth(time, 0.5, 1.5)
+            let gesture = 13 * sin(sweep * .pi * 3) * (1 - 0.4 * sweep)
+            PetPose(cat: cat, leftAngle: -132 * lift + gesture, rightAngle: 0).draw(openLeftPaw: lift > 0.7)
         case .flower:
             let amount = envelope(time, rise: 0.7, hold: 1.9, end: 2.7)
-            PetPose(cat: cat, leftAngle: 0, rightAngle: -100 * amount).draw { _, paw in
-                drawRose(at: paw, reach: amount)
+            let offer = envelope(time, rise: 1.0, hold: 1.9, end: 2.5)
+            PetPose(cat: cat, leftAngle: 0, rightAngle: -88 * amount - 5 * offer).draw { _, paw in
+                let unit = 1.33 + 0.46 * offer
+                InteractionArt.draw("rose", x: paw.x - 13.5 * unit, y: paw.y - 6 * unit,
+                                    unit: unit, alpha: min(1, 2 * amount))
+                let glint = smooth(time, 0.8, 1.1) * (1 - smooth(time, 1.1, 1.5))
+                InteractionArt.draw("star", x: paw.x - 19 * unit, y: paw.y + 12 * unit, unit: 1.3, alpha: glint)
             }
         case .tear:
             cat.draw(in: PetPose.spriteRect, from: .zero, operation: .sourceOver, fraction: 1)
@@ -519,12 +558,22 @@ fileprivate enum Interaction {
         case .coffee, .tidy, .note:
             let end = CGFloat(frameCount - 1) * 0.1
             let t = envelope(time, rise: 0.6, hold: end - 0.7, end: end)
-            let adjustment = self == .tidy && time >= 0.6 && time < 1.2 ? 4 * sin((time - 0.6) / 0.6 * .pi) : 0
-            let left: CGFloat = self == .tidy ? 125 * t + adjustment : 0
-            let right: CGFloat = self == .coffee ? -150 * t : (self == .note ? -100 * t : 0)
+            let sip = smooth(time, 0.6, 1.1) * (1 - smooth(time, 1.6, 2.0))
+            let tug = smooth(time, 0.6, 0.8) * (1 - smooth(time, 0.8, 1.1))
+            let left: CGFloat = self == .tidy ? 125 * t - 10 * tug : 0
+            let right: CGFloat = self == .coffee ? -120 * t - 30 * sip : (self == .note ? -100 * t : 0)
             PetPose(cat: cat, leftAngle: left, rightAngle: right).draw { _, paw in
-                if self == .coffee { drawCup(at: paw, frame: frame, alpha: min(1, t * 3)) }
-                if self == .note { drawNote(at: paw, alpha: min(1, t * 3)) }
+                if self == .coffee { drawCup(at: paw, time: time, sip: sip, alpha: min(1, t * 3)) }
+                if self == .note {
+                    let offer = envelope(time, rise: 0.9, hold: 1.8, end: end)
+                    let unit = 1.22 + 0.36 * offer
+                    InteractionArt.draw("note", x: paw.x - 15 * unit, y: paw.y - 3 * unit,
+                                        unit: unit, alpha: min(1, t * 3))
+                }
+            }
+            if self == .tidy {
+                let glint = smooth(time, 1.2, 1.5) * (1 - smooth(time, 1.5, 1.8))
+                InteractionArt.draw("star", x: 109, y: 93, unit: 1.5, alpha: glint)
             }
         case .hug:
             cat.draw(in: PetPose.spriteRect, from: .zero, operation: .sourceOver, fraction: 1)
@@ -541,49 +590,21 @@ fileprivate enum Interaction {
         smooth(time, 0, rise) * (1 - smooth(time, hold, end))
     }
 
-    private func drawCup(at paw: NSPoint, frame: Int, alpha: CGFloat) {
-        let x = paw.x - 16, y = paw.y - 2
-        let ink = NSColor(srgbRed: 0.20, green: 0.17, blue: 0.18, alpha: alpha)
-        let paper = NSColor(srgbRed: 0.92, green: 0.86, blue: 0.74, alpha: alpha)
-        fill(NSRect(x: x, y: y, width: 19, height: 21), ink)
-        fill(NSRect(x: x + 2, y: y + 2, width: 15, height: 17), paper)
-        fill(NSRect(x: x + 2, y: y + 17, width: 15, height: 3), NSColor(srgbRed: 0.29, green: 0.17, blue: 0.12, alpha: alpha))
-        fill(NSRect(x: x + 19, y: y + 5, width: 6, height: 11), ink)
-        fill(NSRect(x: x + 19, y: y + 7, width: 4, height: 7), paper)
-        if (6...20).contains(frame) {
-            let drift = CGFloat(sin(Double(frame) * 0.35))
-            fill(NSRect(x: x + 8 + drift, y: y + 25, width: 2, height: 5), NSColor(white: 0.86, alpha: alpha * 0.45))
+    private func drawCup(at paw: NSPoint, time: CGFloat, sip: CGFloat, alpha: CGFloat) {
+        guard alpha > 0 else { return }
+        NSGraphicsContext.saveGraphicsState()
+        let pose = NSAffineTransform()
+        pose.translateX(by: paw.x, yBy: paw.y)
+        pose.rotate(byDegrees: 8 * sip)
+        pose.concat()
+        InteractionArt.draw("cup", x: -20, y: -3, unit: 1.6, alpha: alpha)
+        NSGraphicsContext.restoreGraphicsState()
+        for i in 0..<2 {
+            let age = (time + CGFloat(i) * 0.5).truncatingRemainder(dividingBy: 1)
+            let fade = smooth(age, 0, 0.3) * (1 - smooth(age, 0.55, 1))
+            let x = paw.x - 16 + CGFloat(i * 8) + 1.5 * sin(age * .pi * 2)
+            InteractionArt.draw("steam", x: x, y: paw.y + 20 + 10 * age, unit: 1.25, alpha: fade * alpha * 0.85)
         }
-    }
-
-    private func drawNote(at paw: NSPoint, alpha: CGFloat) {
-        let x = paw.x - 23, y = paw.y - 3
-        fill(NSRect(x: x, y: y, width: 30, height: 27), NSColor(srgbRed: 0.31, green: 0.26, blue: 0.19, alpha: alpha))
-        fill(NSRect(x: x + 2, y: y + 2, width: 26, height: 23), NSColor(srgbRed: 0.97, green: 0.89, blue: 0.64, alpha: alpha))
-        for row in 0..<3 {
-            fill(NSRect(x: x + 6, y: y + 17 - CGFloat(row * 5), width: CGFloat(row == 2 ? 11 : 18), height: 2), NSColor(srgbRed: 0.43, green: 0.36, blue: 0.23, alpha: alpha))
-        }
-    }
-
-    private func drawRose(at paw: NSPoint, reach: CGFloat) {
-        let unit: CGFloat = 1.8
-        let x = paw.x.rounded()
-        let y = paw.y.rounded()
-        let green = NSColor(srgbRed: 0.20, green: 0.53, blue: 0.27, alpha: reach)
-        fill(NSRect(x: x, y: y - 3 * unit, width: unit, height: 11 * unit), green)
-        fill(NSRect(x: x - 3 * unit, y: y + 2 * unit, width: 3 * unit, height: 2 * unit), green)
-        fill(NSRect(x: x + unit, y: y + 4 * unit, width: 3 * unit, height: 2 * unit), green)
-        let petals = [
-            ".rr.rr.",
-            "rRrrRRr",
-            "rRRRRRr",
-            ".rRRRr.",
-            "..rrr.."
-        ]
-        drawPixels(petals, x: x - 3 * unit, y: y + 7 * unit, unit: unit, colors: [
-            "r": NSColor(srgbRed: 0.62, green: 0.04, blue: 0.18, alpha: reach),
-            "R": NSColor(srgbRed: 0.88, green: 0.20, blue: 0.29, alpha: reach)
-        ])
     }
 
     private func drawTear(frame: Int) {
@@ -591,20 +612,11 @@ fileprivate enum Interaction {
         let time = CGFloat(frame) * 0.1
         let growth = smooth(time, 0, 0.7)
         let fall = smooth(time, 1.0, 2.2)
-        let unit = 1.2 + 1.6 * growth
-        let x = 87 - 2.5 * unit - 4 * fall
-        let y = 145 - 7 * unit - 69 * fall
+        let unit = 0.65 + 1.18 * growth
+        let x = 87 - 4.5 * unit - 4 * fall
+        let y = 145 - 12 * unit - 69 * fall
         let alpha = smooth(time, 0, 0.3) * (1 - smooth(time, 1.9, 2.3))
-        drawPixels(["..d..", "..db.", ".dbb.", ".dBbd", "dBBbd", "dbbbd", ".ddd."],
-                   x: x, y: y, unit: unit, colors: [
-            "d": NSColor(srgbRed: 0.05, green: 0.36, blue: 0.77, alpha: alpha),
-            "b": NSColor(srgbRed: 0.18, green: 0.72, blue: 1, alpha: alpha),
-            "B": NSColor(srgbRed: 0.77, green: 0.97, blue: 1, alpha: alpha)
-        ])
-        if frame >= 3 && time < 1.4 {
-            fill(NSRect(x: 85, y: 139 - growth * 5, width: 2, height: 6 + growth * 5),
-                 NSColor(srgbRed: 0.38, green: 0.78, blue: 1, alpha: alpha * 0.45 * (1 - smooth(time, 1, 1.4))))
-        }
+        InteractionArt.draw("tear", x: x, y: y, unit: unit, alpha: alpha)
     }
 
     private func drawMonster(cat: NSImage, frame: Int) {
@@ -642,23 +654,21 @@ fileprivate enum Interaction {
     }
 
     private func drawHeartsAndBubbles(frame: Int) {
-        let heart = [".pp.pp.", "pPPpPPp", "pPPPPPp", ".pPPPp.", "..pPp..", "...p..."]
-        let bubble = [".bbb.", "bh..b", "b...b", "b...b", ".bbb."]
-        let origins: [(CGFloat, CGFloat)] = [(47, 104), (159, 112), (48, 146), (165, 76), (38, 82)]
-        for i in 0..<origins.count {
-            let age = CGFloat(frame) * 0.1 - CGFloat(i) * 0.14
-            guard age >= 0, age <= 1.9 else { continue }
+        let origins: [(CGFloat, CGFloat)] = [(47, 104), (160, 112), (44, 145), (165, 76), (38, 82), (168, 153)]
+        for (i, origin) in origins.enumerated() {
+            let age = CGFloat(frame) * 0.1 - CGFloat(i) * 0.13
+            guard age >= 0, age <= 1.8 else { continue }
             let side: CGFloat = i.isMultiple(of: 2) ? -1 : 1
-            let x = origins[i].0 + side * 5 * sin(age * .pi / 1.9)
-            let y = origins[i].1 + 30 * age
-            let alpha = smooth(age, 0, 0.3) * (1 - smooth(age, 1.2, 1.9)) * 0.85
-            let isHeart = i < 3
-            drawPixels(isHeart ? heart : bubble, x: x, y: y, unit: isHeart ? 1.7 : 1.5, colors: [
-                "p": NSColor(srgbRed: 0.82, green: 0.20, blue: 0.49, alpha: alpha),
-                "P": NSColor(srgbRed: 1, green: 0.51, blue: 0.71, alpha: alpha),
-                "b": NSColor(srgbRed: 1, green: 0.71, blue: 0.86, alpha: alpha * 0.86),
-                "h": NSColor(srgbRed: 1, green: 0.93, blue: 0.98, alpha: alpha)
-            ])
+            let x = origin.0 + side * 7 * sin(age * .pi / 1.8)
+            let y = origin.1 + 30 * age
+            let alpha = smooth(age, 0, 0.25) * (1 - smooth(age, 1.45, 1.8))
+            if i < 3 {
+                let unit = 1.2 + 0.35 * sin(age * .pi / 1.8)
+                InteractionArt.draw("heart", x: x, y: y, unit: unit, alpha: alpha)
+            } else {
+                let pop = age >= 1.35
+                InteractionArt.draw(pop ? "pop" : "bubble", x: x, y: y, unit: pop ? 1.8 : 1.45, alpha: alpha)
+            }
         }
     }
 

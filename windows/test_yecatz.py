@@ -323,6 +323,18 @@ class InteractionTests(unittest.TestCase):
                 self.assertEqual(frames[-1], neutral)
                 self.assertTrue(any(image != neutral for image in frames[1:-1]))
 
+    def test_offers_pause_and_hug_keeps_the_original_pose(self):
+        neutral = self.render_frame("wave", 0)
+        for action in ("wave", "flower", "note"):
+            with self.subTest(action=action):
+                held = self.render_frame(action, 15)
+                self.assertNotEqual(held, neutral)
+                self.assertEqual(held, self.render_frame(action, 18))
+        for frame in range(yecatz.ACTION_FRAMES["hug"]):
+            # The floating hearts and bubbles stay outside the face and resting arms.
+            self.assertEqual(self.render_frame("hug", frame).copy(62, 50, 96, 205),
+                             neutral.copy(62, 50, 96, 205))
+
     def test_transfer_mode_blocks_click_animation(self):
         self.pet.action = None
         self.pet.croc.state = "ready"

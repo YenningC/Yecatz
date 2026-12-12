@@ -45,6 +45,7 @@ PERSONA = PERSONA_FILE.read_text(encoding="utf-8")
 CAPABILITIES = "\n\n【当前程序能力，以本段为准】你可以聊天、提供天气和时间、总结用户拖入的文本文件。音乐只是你的兴趣，可以聊作品和推荐歌曲，但当前程序不支持播放音乐、控制播放器或收听电脑音频；不要声称已经播放、暂停、切歌、调节音量或听到了声音。不要承诺尚未实现的操作。"
 
 
+INTERACTION_ART = json.loads((ASSETS / "Interactions.json").read_text(encoding="utf-8"))
 ACTION_FRAMES = {"wave": 24, "flower": 28, "tear": 24, "monster": 18, "hug": 26, "coffee": 28, "tidy": 20, "note": 26}
 
 
@@ -786,6 +787,7 @@ class Pet(QWidget):
     def draw_action(self, painter, frame):
         elapsed = frame * 0.1
         amount = 0.0
+        prop_progress = 0.0
         left, right, claws = 0.0, 0.0, 0.0
         painter.save()
         if self.action == "box":
@@ -795,12 +797,14 @@ class Pet(QWidget):
             angle = (108 - 46 * smooth(elapsed, 1.45, 1.85)) * lift
             left, right = angle, -angle
         elif self.action == "wave":
-            amount = envelope(elapsed, 0.6, 1.6, 2.3)
-            gesture = math.sin((elapsed - 0.6) / 0.8 * math.pi * 2) * 8 if 0.6 <= elapsed <= 1.4 else 0
+            amount = envelope(elapsed, 0.5, 1.8, 2.3)
+            sweep = smooth(elapsed, 0.5, 1.5)
+            gesture = 13 * math.sin(sweep * math.pi * 3) * (1 - 0.4 * sweep)
             left = -132 * amount + gesture
         elif self.action == "flower":
             amount = envelope(elapsed, 0.7, 1.9, 2.7)
-            right = -100 * amount
+            prop_progress = envelope(elapsed, 1.0, 1.9, 2.5)
+            right = -88 * amount - 5 * prop_progress
         elif self.action == "monster":
             claws = envelope(elapsed, 0.6, 1.0, 1.7)
             left, right = -129 * claws, 129 * claws
@@ -812,15 +816,20 @@ class Pet(QWidget):
             end = (ACTION_FRAMES[self.action] - 1) * 0.1
             amount = envelope(elapsed, 0.6, end - 0.7, end)
             if self.action == "tidy":
-                adjustment = 4 * math.sin((elapsed - 0.6) / 0.6 * math.pi) if 0.6 <= elapsed < 1.2 else 0
-                left = 125 * amount + adjustment
+                tug = smooth(elapsed, 0.6, 0.8) * (1 - smooth(elapsed, 0.8, 1.1))
+                left = 125 * amount - 10 * tug
+            elif self.action == "coffee":
+                prop_progress = smooth(elapsed, 0.6, 1.1) * (1 - smooth(elapsed, 1.6, 2.0))
+                right = -120 * amount - 30 * prop_progress
             else:
-                right = (-150 if self.action == "coffee" else -100) * amount
+                prop_progress = envelope(elapsed, 0.9, 1.8, end)
+                right = -100 * amount
         sleeve_color = {"navy": "#344566", "wine": "#542f3c", "green": "#33483f"}.get(self.settings.get("wardrobe_suit"), "#343138")
         sleeve_color = {"parade-jacket": "#dfd3b9", "silver-racer": "#aebbc8", "tyler-jacket": "#943633", "dropout-polo": "#e990a5"}.get(self.wardrobe_value("coat"), sleeve_color)
         series = self.series
-        if series:
-            sleeve_color = "#" + series["fabric"]
+        jacket_color = "#" + series["fabric"] if series else sleeve_color
+        sleeve_color = "#" + series.get("sleeves", series["fabric"]) if series else sleeve_color
+        cuff_bands = series.get("cuffBands") if series else None
         body = QPainterPath()
         body.addRect(QRectF(20, 4, 180, 220))
         sleeve = [(52, 44), (80, 44), (80, 63), (82, 79), (85, 94), (88, 109), (52, 109)]
@@ -849,7 +858,7 @@ class Pet(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#131018"))
             painter.drawPath(polygon([px(point) for point in jacket_edge]))
-            painter.setBrush(QColor(sleeve_color))
+            painter.setBrush(QColor(jacket_color))
             painter.drawPath(polygon([px((x + 2, y + 2)) for x, y in jacket_edge]))
             if mirror and not self.inverted_opera_drape.isNull():
                 painter.drawPixmap(QRectF(20, 4, 180, 220), self.inverted_opera_drape, QRectF(self.inverted_opera_drape.rect()))
@@ -884,15 +893,25 @@ class Pet(QWidget):
                 path.lineTo(*elbow)
                 path.lineTo(*wrist)
                 painter.drawPath(path)
+            fold = QPen(QColor(sleeve_color).lighter(125), 2)
+            painter.setPen(fold)
+            turn = -1 if mirror else 1
+            start = advance(shoulder, 5, turn * (-22 + 0.27 * bend))
+            end_fold = advance(elbow, 4, turn * (65 + 0.27 * bend))
+            painter.drawLine(QPointF(*start), QPointF(*end_fold))
             painter.translate(*wrist)
             if mirror:
                 painter.scale(-1, 1)
             painter.rotate(direction)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#16131a"))
-            painter.drawRect(QRectF(-8, -3, 16, 8))
-            painter.setBrush(QColor("#f5e5dd"))
-            painter.drawRect(QRectF(-6, -1, 12, 4))
+            if cuff_bands:
+                painter.drawRect(QRectF(-8, -3, 16, len(cuff_bands) * 2 + 3))
+                for index, color in enumerate(reversed(cuff_bands)):
+                    painter.fillRect(QRectF(-6, index * 2 - 1, 12, 2), QColor("#" + color))
+            else:
+                painter.drawRect(QRectF(-8, -3, 16, 8))
+                painter.fillRect(QRectF(-6, -1, 12, 4), QColor("#f5e5dd"))
             painter.restore()
             if self.action == "trash":
                 alpha = smooth(elapsed, 0.2, 0.55) * (1 - smooth(elapsed, 2.15, 2.65))
@@ -910,23 +929,23 @@ class Pet(QWidget):
                     painter.drawRect(QRectF(-11, y, 8, 1))
                 painter.restore()
             elif mirror and self.action in ("flower", "coffee", "note"):
-                self.draw_held_prop(painter, *paw, frame, amount)
+                self.draw_held_prop(painter, *paw, elapsed, amount, prop_progress)
         for mirror, bend, direction, shoulder, elbow, wrist, paw in arms:
             painter.save()
             painter.translate(*wrist)
             if mirror:
                 painter.scale(-1, 1)
-            opened = self.action == "wave" and not mirror
+            opened = self.action == "wave" and not mirror and amount > 0.7
             painter.rotate(direction - (9 if opened else 0))
-            rows = (["...######...", "...#oooo#...", "..##oooo##..", ".#oooooooo#.", "#ooospsoooo#", "#oospppsooo#", "#oosooooos##", ".#ooosooos#.", ".#o#o#o#o#..", "..#.#.#.#..."] if opened else
-                    ["..########..", "..#oooooo#..", ".#ooooooo#..", ".#ooooooo##.", "#oooosoooo#.", "#ooosooosoo#", "#ooosooosoo#", ".#ooosooo##.", "..########.."])
             glove = self.wardrobe_value("gloves")
-            colors = {"#": "#331f14", "o": "#d48c4f", "s": "#a86338", "p": "#ed997a"}
+            colors = {"#": "#331f14", "o": "#d48c4f", "s": "#a86338", "p": "#ffb0a3"}
             if glove == "glove-gold":
                 colors = {"#": "#402b19", "o": "#cf9c52", "s": "#85592e", "p": "#ffde94"}
             elif glove != "none":
                 colors = dict(zip(("#", "o", "s", "p"), ("#212121", "#dedede", "#adadad", "#f5f5f5") if glove == "glove-white" else ("#212121", "#3d3d3d", "#292929", "#575757")))
-            self.draw_pixels(painter, rows, -8.1, -len(rows) * 1.35 + 1, 1.35, colors)
+            unit = 1.55 if opened else 1.35
+            self.draw_art(painter, "palm" if opened else "paw", -6 * unit, 1 - (11 if opened else 9) * unit,
+                          unit, tint=colors)
             if series and series["id"] == "ye-glow":
                 lamp = (0, 1, 2, 1)[(self.tick // 4) % 4]
                 for i in range(3):
@@ -955,21 +974,15 @@ class Pet(QWidget):
                 painter.drawRect(QRectF(x + 5, 155, 7, 2))
                 painter.setOpacity(on)
             painter.restore()
+        elif self.action == "tidy":
+            glint = smooth(elapsed, 1.2, 1.5) * (1 - smooth(elapsed, 1.5, 1.8))
+            self.draw_art(painter, "star", 109, 93, 1.5, glint)
         elif self.action == "tear":
             growth = smooth(elapsed, 0, 0.7)
             fall = smooth(elapsed, 1.0, 2.2)
-            unit = 1.2 + 1.6 * growth
+            unit = 0.65 + 1.18 * growth
             alpha = smooth(elapsed, 0, 0.3) * (1 - smooth(elapsed, 1.9, 2.3))
-            self.draw_pixels(painter, ["..d..", "..db.", ".dbb.", ".dBbd", "dBBbd", "dbbbd", ".ddd."],
-                             87 - 2.5 * unit - 4 * fall, 145 - 7 * unit - 69 * fall, unit,
-                             {"d": "#0d5cc4", "b": "#2eb8ff", "B": "#c4f7ff"}, alpha)
-            if frame >= 3 and elapsed < 1.4:
-                painter.save()
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor("#61c7ff"))
-                painter.setOpacity(alpha * 0.45 * (1 - smooth(elapsed, 1, 1.4)))
-                painter.drawRect(QRectF(85, 139 - growth * 5, 2, 6 + growth * 5))
-                painter.restore()
+            self.draw_art(painter, "tear", 87 - 4.5 * unit - 4 * fall, 145 - 12 * unit - 69 * fall, unit, alpha)
         elif self.action == "monster":
             heat = envelope(elapsed, 0.3, 1.0, 1.7)
             painter.save()
@@ -983,17 +996,25 @@ class Pet(QWidget):
                 self.draw_pixels(painter, flame, x + 6, 153, 1.8 + reach * 0.2, {"r": "#ff2b1c", "R": "#ffb83b"})
             painter.restore()
         elif self.action == "hug":
-            heart = [".pp.pp.", "pPPpPPp", "pPPPPPp", ".pPPPp.", "..pPp..", "...p..."]
-            bubble = [".bbb.", "bh..b", "b...b", "b...b", ".bbb."]
-            for i, (x, y) in enumerate(((47,104),(159,112),(48,146),(165,76),(38,82))):
-                age = elapsed - i * 0.14
-                if not 0 <= age <= 1.9:
+            origins = ((47, 104), (160, 112), (44, 145), (165, 76), (38, 82), (168, 153))
+            for i, (x, y) in enumerate(origins):
+                age = elapsed - i * 0.13
+                if not 0 <= age <= 1.8:
                     continue
-                alpha = smooth(age, 0, 0.3) * (1 - smooth(age, 1.2, 1.9)) * 0.85
-                x += (-1 if i % 2 == 0 else 1) * 5 * math.sin(age * math.pi / 1.9)
-                colors = {"p":"#d1337d", "P":"#ff82b5", "b":"#ffb5db", "h":"#ffedfa"}
-                self.draw_pixels(painter, heart if i < 3 else bubble, x, y + 30 * age, 1.7 if i < 3 else 1.5, colors, alpha)
+                drift = math.sin(age * math.pi / 1.8)
+                x += (-1 if i % 2 == 0 else 1) * 7 * drift
+                y += 30 * age
+                alpha = smooth(age, 0, 0.25) * (1 - smooth(age, 1.45, 1.8))
+                if i < 3:
+                    self.draw_art(painter, "heart", x, y, 1.2 + 0.35 * drift, alpha)
+                else:
+                    pop = age >= 1.35
+                    self.draw_art(painter, "pop" if pop else "bubble", x, y, 1.8 if pop else 1.45, alpha)
         painter.restore()
+
+    def draw_art(self, painter, name, x, y, unit, opacity=1, tint=None):
+        sprite = INTERACTION_ART[name]
+        self.draw_pixels(painter, sprite["rows"], x, y, unit, tint or sprite["colors"], opacity)
 
     @staticmethod
     def draw_pixels(painter, rows, x, y, unit, colors, opacity=1):
@@ -1007,40 +1028,27 @@ class Pet(QWidget):
                     painter.drawRect(QRectF(x + column * unit, y + row * unit, unit, unit))
         painter.restore()
 
-    def draw_held_prop(self, painter, x, y, frame, amount):
-        painter.save()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setOpacity(amount if self.action == "flower" else min(1, amount * 3))
-        def block(dx, dy, width, height, color):
-            painter.setBrush(QColor(color))
-            painter.drawRect(QRectF(x + dx, y + dy, width, height))
+    def draw_held_prop(self, painter, x, y, elapsed, amount, progress):
         if self.action == "flower":
-            x, y = round(x), round(y)
-            unit = 1.8
-            block(0, -3 * unit, unit, 11 * unit, "#338744")
-            block(-3 * unit, 2 * unit, 3 * unit, 2 * unit, "#338744")
-            block(unit, 4 * unit, 3 * unit, 2 * unit, "#338744")
-            self.draw_pixels(painter, [".rr.rr.", "rRrrRRr", "rRRRRRr", ".rRRRr.", "..rrr.."],
-                             x - 3 * unit, y + 7 * unit, unit, {"r": "#9e0a2e", "R": "#e0334a"})
+            unit = 1.33 + 0.46 * progress
+            self.draw_art(painter, "rose", x - 13.5 * unit, y - 6 * unit, unit, min(1, 2 * amount))
+            glint = smooth(elapsed, 0.8, 1.1) * (1 - smooth(elapsed, 1.1, 1.5))
+            self.draw_art(painter, "star", x - 19 * unit, y + 12 * unit, 1.3, glint)
         elif self.action == "coffee":
-            x -= 16
-            y -= 2
-            block(0, 0, 19, 21, "#332b2e")
-            block(2, 2, 15, 17, "#ebdbbd")
-            block(2, 17, 15, 3, "#4a2b1f")
-            block(19, 5, 6, 11, "#332b2e")
-            block(19, 7, 4, 7, "#ebdbbd")
-            if 6 <= frame <= 20:
-                painter.setOpacity(min(1, amount * 3) * 0.45)
-                block(8 + math.sin(frame * 0.35), 25, 2, 5, "#dbdbdb")
+            alpha = min(1, 3 * amount)
+            painter.save()
+            painter.translate(x, y)
+            painter.rotate(8 * progress)
+            self.draw_art(painter, "cup", -20, -3, 1.6, alpha)
+            painter.restore()
+            for i in range(2):
+                age = (elapsed + i * 0.5) % 1
+                fade = smooth(age, 0, 0.3) * (1 - smooth(age, 0.55, 1))
+                dx = -16 + i * 8 + 1.5 * math.sin(age * math.pi * 2)
+                self.draw_art(painter, "steam", x + dx, y + 20 + 10 * age, 1.25, fade * alpha * 0.85)
         elif self.action == "note":
-            x -= 23
-            y -= 3
-            block(0, 0, 30, 27, "#4f4230")
-            block(2, 2, 26, 23, "#f7e3a3")
-            for row in range(3):
-                block(6, 17 - row * 5, 11 if row == 2 else 18, 2, "#6e5c3b")
-        painter.restore()
+            unit = 1.22 + 0.36 * progress
+            self.draw_art(painter, "note", x - 15 * unit, y - 3 * unit, unit, min(1, 3 * amount))
 
     def contextMenuEvent(self, event):
         self.tray.contextMenu().popup(event.globalPos())
